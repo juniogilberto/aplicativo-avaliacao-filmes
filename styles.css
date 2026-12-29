@@ -431,3 +431,48 @@ kbd{background:var(--card2);border:1px solid var(--linha);border-bottom-width:2p
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .opcao{padding:.5rem .35rem}
 }
+
+/* Questionário adaptativo: veredito, tags e itens manuais */
+.vereditos{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin:.5rem 0 1rem}
+.veredito-btn{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.7rem .3rem;border:1px solid var(--linha);
+  background:var(--card);color:var(--muted);border-radius:12px;font-weight:800;min-height:64px;transition:.15s}
+.veredito-btn:hover{border-color:var(--azul);color:var(--texto)}
+.veredito-btn.ativo{color:#0f0f0f;border-color:transparent}
+.veredito-btn.ativo.v-amei{background:#f5c542}.veredito-btn.ativo.v-gostei{background:#2ecc71}
+.veredito-btn.ativo.v-tanto-faz{background:#9db4d0}.veredito-btn.ativo.v-nao-gostei{background:#ff9f43}
+.veredito-btn.ativo.v-odiei{background:#ff5252;color:#fff}
+.contexto-linha{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:.35rem 0}
+.contexto-rotulo{color:var(--muted);font-weight:700;min-width:190px}
+.contexto-linha .chips{margin:0}
+.bloco-condicional{border-left:3px solid var(--azul);padding-left:.8rem;margin:.4rem 0}
+.aprofundar-linha{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:1rem 0 .4rem}
+.tags-selecao .tag-selecionavel small{opacity:.75;font-weight:800}
+.manual-form{display:flex;flex-direction:column;gap:.6rem;margin:.6rem 0}
+.manual-form input{width:100%}
+.manual-opcoes{display:flex;gap:.45rem;flex-wrap:wrap}
+.manual-opcoes .chip:disabled{opacity:.35;cursor:not-allowed}
+.manual-lista{display:flex;flex-direction:column;gap:.45rem;margin:.6rem 0}
+.manual-item{display:flex;align-items:center;gap:.65rem;border:1px solid var(--linha);background:var(--card);
+  border-radius:12px;padding:.6rem .75rem}
+.manual-item .manual-texto{flex:1;min-width:0;overflow-wrap:anywhere}
+.manual-item .manual-texto small{display:block;color:var(--muted);margin-top:.15rem}
+.manual-item.manual-elogio{border-color:rgba(46,204,113,.55)}
+.manual-item.manual-critica{border-color:rgba(255,159,67,.55)}
+.manual-item.manual-lacracao{border-color:#ff8a8a;background:repeating-linear-gradient(45deg,rgba(198,40,40,.16) 0 12px,rgba(142,20,20,.16) 12px 24px)}
+.tags-avaliacao{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+.tag-chip{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--linha);background:var(--card2,#272727);
+  color:var(--texto);border-radius:999px;padding:.28rem .65rem;font-size:.82rem;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.tag-chip small{color:var(--muted);font-weight:800}
+.tag-chip.tag-boa{border-color:rgba(46,204,113,.55)}
+.tag-chip.tag-ruim{border-color:rgba(255,82,82,.55)}
+.tag-chip.manual-elogio{border-color:rgba(46,204,113,.55)}
+.tag-chip.manual-critica{border-color:rgba(255,159,67,.55)}
+.tag-chip.manual-lacracao{border-color:#ff8a8a;background:repeating-linear-gradient(45deg,rgba(198,40,40,.2) 0 10px,rgba(142,20,20,.2) 10px 20px)}
+.tags-avaliacao.compacto .tag-chip{font-size:.72rem;padding:.2rem .5rem}
+@media(max-width:560px){
+  .vereditos{grid-template-columns:repeat(5,1fr);gap:.35rem}
+  .veredito-btn{font-size:.72rem;padding:.55rem .1rem;min-height:58px}
+  .contexto-rotulo{min-width:0;flex:1 1 100%}
+  .bloco-condicional{padding-left:.55rem}
+  .manual-opcoes .chip{flex:1;justify-content:center}
+}

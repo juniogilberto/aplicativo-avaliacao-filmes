@@ -27,8 +27,14 @@ o seu perfil e avaliar.
   cadastrado à mão, com capa e sinopse.
 - **Sinopse em português brasileiro**, traduzida automaticamente quando o
   catálogo só traz o texto em inglês.
-- **Avaliação por questionário** — 28 perguntas de sim / não / não sei, sem
-  estrelinhas nem sliders: a nota nasce das suas respostas.
+- **Avaliação adaptativa** — primeiro o veredito (amei → odiei), depois só
+  **10 perguntas do núcleo**; o app aprofunda apenas onde houve sentimento
+  forte (lacração, atuações, visual, história, dublagem, efeitos) e o modo
+  completo com as 28 perguntas fica a um toque, sem obrigação.
+- **Tags rápidas e pontos manuais** — marque “final ridículo”, “quero rever”
+  etc. e adicione seus próprios pontos (ex.: “muita conveniência pra facilitar
+  a vida do protagonista”), classificando como elogio, crítica ou lacração,
+  com impacto transparente na nota ou só registro.
 - **Selos automáticos** — 🏆 Ótimo filme, ✅ Filme aprovado e
   📣 Lacração alta, visíveis na capa, no detalhe do filme e nas estatísticas.
 - **Biblioteca global** — um banco só para todo mundo. Cada avaliação fica
@@ -55,10 +61,14 @@ o seu perfil e avaliar.
 
 ## 🧮 Como a nota é calculada
 
-A avaliação é um questionário de **28 perguntas** divididas em 8 categorias:
+A avaliação começa pelo **veredito** (amei / gostei / tanto faz / não gostei /
+odiei) e pelas **10 perguntas do núcleo** — história, direção, atuações,
+visual, ritmo, final, lacração forçada, som, protagonista e recomendaria.
+Com isso já dá para salvar. O restante das **28 perguntas** (8 categorias:
 técnico, visual, efeitos, dublagem, roteiro, atuação, mensagens/lacração e
-personagens. Entre elas estão perguntas como “tem empoderamento feminino
-forçado?”, “a personagem é uma Mary Sue?” e “o vilão é idiota?”.
+personagens) só aparece onde faz sentido: marcou lacração, abre empoderamento
+forçado, Mary Sue e vilão idiota; assistiu dublado, abre dublagem; e o botão
+“Aprofundar” abre tudo para quem quer dissecar o filme.
 
 | Regra | Como funciona |
 |---|---|
@@ -66,6 +76,8 @@ forçado?”, “a personagem é uma Mary Sue?” e “o vilão é idiota?”.
 | Lacração | Cada lacração marcada tira **1 ponto** da nota final |
 | Mulher protagonista | Sozinha, **não tira nota** — é uma pergunta neutra |
 | Não sei | Não entra na conta, nem a favor nem contra |
+| Tags rápidas | Ajuste pequeno e transparente (−0,3 a +0,3), mostrado no cartão |
+| Ponto manual | Elogio/crítica valem 0,3; lacração tira 1 e conta pro selo; ou só registra |
 
 Os selos são automáticos a partir da nota final:
 

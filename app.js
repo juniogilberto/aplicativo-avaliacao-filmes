@@ -71,7 +71,58 @@ const CATEGORIAS = [
 const PERGUNTAS = CATEGORIAS.flatMap(([cat, qs]) =>
   qs.map(([id, texto, favoravel, tipo]) => ({ id, texto, favoravel, tipo: tipo || "normal", cat })));
 
-function calcularNota(answers) {
+/* Questionário adaptativo: veredito + núcleo de 10 sempre; o restante só
+   aprofunda onde houve sentimento forte (ou no modo completo, as 28).
+   "recomendaria" é pergunta do núcleo fora das 28 clássicas; avaliações
+   antigas sem ela/veredito/tags/itens manuais calculam exatamente como antes. */
+const VEREDITOS = [
+  ["amei", "Amei", "coracao"], ["gostei", "Gostei", "check-circulo"],
+  ["tanto-faz", "Tanto faz", "olho"], ["nao-gostei", "Não gostei", "fechar"],
+  ["odiei", "Odiei", "chama"],
+];
+const rotuloVeredito = (v) => (VEREDITOS.find(([id]) => id === v) || [])[1] || "";
+/* Núcleo: [id salvo, texto exibido, invertida?]. Atuações convincentes grava
+   no ID clássico atuacoes_forcadas (sim na tela = "nao" salvo), preservando
+   compatibilidade e a nota das avaliações antigas sem contar duas vezes. */
+const NUCLEO = [
+  ["historia_prende", "A história prende do começo ao fim?"],
+  ["direcao_boa", "A direção é boa?"],
+  ["atuacoes_forcadas", "As atuações são convincentes?", true],
+  ["arte_caprichada", "O visual é caprichado?"],
+  ["montagem_ritmo", "O ritmo e a montagem funcionam?"],
+  ["final_satisfatorio", "O final é satisfatório?"],
+  ["lacre_forcado", "Tem lacração / mensagem forçada?"],
+  ["som_bom", "O som e a mixagem são bons?"],
+  ["protagonista_convence", "O protagonista convence na atuação?"],
+  ["recomendaria", "Você recomendaria este filme?"],
+];
+const IDS_NUCLEO = new Set(NUCLEO.map(([id]) => id));
+/* Tags rápidas: delta transparente e pequeno; sem tags, nota não muda. */
+const TAGS_RAPIDAS = [
+  ["obra-prima", "Obra-prima", 0.3, "trofeu"], ["quero-rever", "Quero rever", 0.2, "olho"],
+  ["trilha-marcante", "Trilha marcante", 0.1, "estrela"],
+  ["final-ridiculo", "Final ridículo", -0.3, "fechar"], ["da-sono", "Dá sono", -0.2, "relogio"],
+  ["vergonha-alheia", "Vergonha alheia", -0.3, "olho"], ["roteiro-previsivel", "Roteiro previsível", -0.2, "filme"],
+];
+const tagPorId = (id) => TAGS_RAPIDAS.find(([t]) => t === id);
+/* Itens manuais: {id, texto, tipo: elogio|critica|lacracao,
+   impacto: registra|soma|tira}. Elogio/crítica valem 0,3; lacração tira 1
+   e conta para o selo Lacração alta. "registra" não mexe na nota. */
+const TIPOS_MANUAL = [
+  ["elogio", "Elogio", "estrela"], ["critica", "Crítica", "fechar"], ["lacracao", "Lacração", "megafone"],
+];
+const SUGESTOES_MANUAL = [
+  ["Não gostei do final", "critica"], ["Muita conveniência pra facilitar a vida do protagonista", "critica"],
+  ["Protagonista resolve tudo sem esforço", "lacracao"], ["Mensagem forçada", "lacracao"],
+  ["Atuação roubou a cena", "elogio"], ["Trilha sonora marcante", "elogio"],
+];
+function impactoManual(item) {
+  if (!item || item.impacto === "registra") return 0;
+  if (item.tipo === "lacracao") return item.impacto === "tira" ? -1 : 0;
+  return item.impacto === "soma" ? 0.3 : item.impacto === "tira" ? -0.3 : 0;
+}
+function calcularNota(answers, extras = {}) {
+  answers = answers || {};
   let favoraveis = 0, contadas = 0, lacracoes = 0, respondidas = 0;
   for (const q of PERGUNTAS) {
     const r = answers[q.id];
@@ -81,13 +132,33 @@ function calcularNota(answers) {
     contadas++;
     if (r === q.favoravel) favoraveis++;
   }
+  if (answers.recomendaria) {
+    respondidas++;
+    if (answers.recomendaria !== "nsei") {
+      contadas++;
+      if (answers.recomendaria === "sim") favoraveis++;
+    }
+  }
+  const tags = Array.isArray(extras.tags) ? extras.tags : [];
+  const manuais = Array.isArray(extras.manualItems) ? extras.manualItems : [];
+  let ajusteTags = 0, ajusteManual = 0;
+  for (const id of tags) { const t = tagPorId(id); if (t) ajusteTags += t[2]; }
+  for (const item of manuais) {
+    if (item.tipo === "lacracao" && item.impacto === "tira") lacracoes++;
+    else ajusteManual += impactoManual(item);
+  }
   const base = contadas ? (favoraveis / contadas) * 10 : 0;
-  const nota = Math.max(0, Math.min(10, base - lacracoes));
+  const ajustes = ajusteTags + ajusteManual;
+  const nota = Math.max(0, Math.min(10, base - lacracoes + ajustes));
   return {
     nota: Math.round(nota * 10) / 10, base: Math.round(base * 10) / 10,
     lacracoes, favoraveis, contadas, respondidas,
+    ajusteTags: Math.round(ajusteTags * 10) / 10,
+    ajusteManual: Math.round(ajusteManual * 10) / 10,
+    ajustes: Math.round(ajustes * 10) / 10,
   };
 }
+const extrasDe = (ev) => ({ tags: ev?.tags || [], manualItems: ev?.manualItems || [] });
 function selosDe(ev) {
   if (!ev || ev.score === null || ev.score === undefined) return [];
   const s = [];
@@ -531,6 +602,29 @@ function Selos({ ev, capa }) {
     ${s.map(([t, c, ic]) => html`<span key=${c} class=${"selo " + c}><${Icone} nome=${ic} tamanho=${14} />${t}</span>`)}
   </div>`;
 }
+function TagsAvaliacao({ ev, compacto }) {
+  const tags = (ev.tags || []).map(tagPorId).filter(Boolean);
+  const manuais = ev.manualItems || [];
+  if (!tags.length && !manuais.length) return null;
+  if (compacto) {
+    return html`<div class="tags-avaliacao compacto">
+      ${tags.slice(0, 2).map(([id, rotulo, delta, icone]) => html`<span key=${id} class=${"tag-chip " + (delta >= 0 ? "tag-boa" : "tag-ruim")}>
+        <${Icone} nome=${icone} tamanho=${13} />${rotulo}</span>`)}
+      ${manuais.length ? html`<span class="tag-chip tag-manual"><${Icone} nome="lapis" tamanho=${13} />${manuais.length} ponto(s) manual(is)</span>` : null}
+    </div>`;
+  }
+  return html`<div class="tags-avaliacao">
+    ${tags.map(([id, rotulo, delta, icone]) => html`<span key=${id} class=${"tag-chip " + (delta >= 0 ? "tag-boa" : "tag-ruim")}>
+      <${Icone} nome=${icone} tamanho=${14} />${rotulo} <small>${delta > 0 ? "+" : ""}${fmtNota(delta)}</small></span>`)}
+    ${manuais.map((item) => {
+      const tipo = TIPOS_MANUAL.find(([t]) => t === item.tipo) || TIPOS_MANUAL[1];
+      const imp = impactoManual(item);
+      return html`<span key=${item.id} class=${"tag-chip manual-" + item.tipo}>
+        <${Icone} nome=${tipo[2]} tamanho=${14} /><span>${item.texto}</span>
+        <small>${tipo[1]}${imp ? " · " + (imp > 0 ? "+" : "") + fmtNota(imp) : " · só registra"}</small></span>`;
+    })}
+  </div>`;
+}
 function Anel({ nota, mini }) {
   const p = nota === null || nota === undefined ? 0 : Math.max(0, Math.min(100, nota * 10));
   return html`<div class=${"anel" + (mini ? " mini" : "")}
@@ -589,6 +683,7 @@ function CartaoAvaliacao({ ev, perfil, onAbrir, onAvaliar, onApagar }) {
       <div class="titulo">${ev.favorite ? html`<span class="fav-icone"><${Icone} nome="estrela" tamanho=${16} /></span>` : null}${ev.movie.title}</div>
       <div class="sub sub-perfil"><${Avatar} nome=${ev.profileName} tamanho=${20} /><span>${queroVer ? "Quero ver · " : ""}${ev.profileName}${ev.profileId === perfil.id ? " (você)" : ""}${!queroVer ? " · " + veredito(ev.score) : ""}</span></div>
       ${!queroVer ? html`<${Selos} ev=${ev} />` : null}
+      ${!queroVer ? html`<${TagsAvaliacao} ev=${ev} compacto=${true} />` : null}
     </div>
   </article>`;
 }
@@ -748,8 +843,9 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
       <div class="avaliacao-topo">
         <div>
           <strong class="nome-perfil"><${Avatar} nome=${ev.profileName} tamanho=${26} />${ev.profileName}${ev.favorite ? html`<span class="fav-icone"><${Icone} nome="estrela" tamanho=${15} /></span>` : null}</strong>${ev.profileId === perfil.id ? " (você)" : ""}
-          <span class="sub"> · ${veredito(ev.score)} · base ${fmtNota(ev.base)} − ${ev.lacracoes} lacração(ões)</span>
+          <span class="sub"> · ${veredito(ev.score)}${ev.verdict ? " · veredito: " + rotuloVeredito(ev.verdict) : ""} · base ${fmtNota(ev.base)} − ${ev.lacracoes} lacração(ões)${ev.ajustes ? " " + (ev.ajustes > 0 ? "+" : "−") + " " + fmtNota(Math.abs(ev.ajustes)) + " de tags/itens manuais" : ""}</span>
           <${Selos} ev=${ev} />
+          <${TagsAvaliacao} ev=${ev} />
           ${ev.review ? html`<p class="sinopse">${ev.review}</p>` : null}
           <p class="sub">${ev.watchedDate ? "Assistido em " + ev.watchedDate.split("-").reverse().join("/") : ""}${ev.watchedWhere ? " · onde: " + ev.watchedWhere : ""}</p>
         </div>
@@ -782,25 +878,106 @@ function classePergunta(q, valor) {
   if (q.tipo === "neutro" || q.tipo === "informativa") return "neutra-respondida";
   return valor === q.favoravel ? "boa" : "ruim";
 }
+function PerguntaLinha({ q, texto, valor, onResponder }) {
+  const icone = !valor || valor === "nsei" ? "" :
+    q.tipo === "lacracao" && valor === "sim" ? "megafone" :
+    q.tipo === "neutro" || q.tipo === "informativa" ? "check" :
+    valor === q.favoravel ? "check" : "fechar";
+  return html`<div class=${"pergunta " + classePergunta(q, valor)}>
+    <span class="texto">${texto}${icone ? html`<span class="resp-icone"><${Icone} nome=${icone} tamanho=${16} /></span>` : null}</span>
+    <span class="opcoes">
+      ${[["sim", "Sim"], ["nao", "Não"], ["nsei", "Não sei"]].map(([v, rotulo]) => html`
+        <button key=${v} type="button" aria-pressed=${valor === v}
+          class=${"opcao " + (valor === v ? classeResposta(q, v) : "")}
+          onClick=${() => onResponder(v)}>${rotulo}</button>`)}
+    </span>
+  </div>`;
+}
+
 function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
   const [answers, setAnswers] = useState({ ...(existente ? existente.answers : {}) });
+  const [verdict, setVerdict] = useState(existente?.verdict || "");
+  const [tags, setTags] = useState([...(existente?.tags || [])]);
+  const [manualItems, setManualItems] = useState([...(existente?.manualItems || [])]);
+  const [audioMode, setAudioMode] = useState(existente?.audioMode ||
+    (existente && ["dublagem_natural", "sincronia_labial", "vozes_combinam"].some((id) => existente.answers?.[id]) ? "dublado" : ""));
+  const [efeitosAplicavel, setEfeitosAplicavel] = useState(
+    existente?.efeitosAplicavel ?? !!(existente && ["efeitos_convincentes", "cgi_destoa", "efeitos_exagerados"].some((id) => existente.answers?.[id])));
+  const [completo, setCompleto] = useState(!!existente && Object.keys(existente.answers || {}).length > 14);
   const [review, setReview] = useState(existente?.review || "");
   const [onde, setOnde] = useState(existente?.watchedWhere || "");
   const [data, setData] = useState(existente?.watchedDate || new Date().toISOString().slice(0, 10));
   const [favorito, setFavorito] = useState(!!existente?.favorite);
   const [delta, setDelta] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const r = calcularNota(answers);
-  const evPrevia = { score: r.nota, lacracoes: r.lacracoes };
+  const [manualTexto, setManualTexto] = useState("");
+  const [manualTipo, setManualTipo] = useState("critica");
+  const [manualImpacto, setManualImpacto] = useState("tira");
 
-  const responder = (q, valor) => {
-    const antes = calcularNota(answers).nota;
-    const novo = { ...answers };
-    if (novo[q.id] === valor) delete novo[q.id]; else novo[q.id] = valor;
-    const depois = calcularNota(novo).nota;
+  const r = calcularNota(answers, { tags, manualItems });
+  const evPrevia = { score: r.nota, lacracoes: r.lacracoes };
+  const nucleoRespondidas = NUCLEO.filter(([id]) => answers[id]).length;
+  const progresso = Math.round(((verdict ? 1 : 0) + nucleoRespondidas) / 11 * 100);
+
+  const aplicar = (novoAnswers, novasTags = tags, novosManuais = manualItems) => {
+    const antes = calcularNota(answers, { tags, manualItems }).nota;
+    const depois = calcularNota(novoAnswers, { tags: novasTags, manualItems: novosManuais }).nota;
     setDelta(Math.round((depois - antes) * 10) / 10);
-    setAnswers(novo);
+    setAnswers(novoAnswers); setTags(novasTags); setManualItems(novosManuais);
   };
+  const responder = (id, valorExibido, invertida) => {
+    const valor = invertida && valorExibido !== "nsei" ? (valorExibido === "sim" ? "nao" : "sim") : valorExibido;
+    const novo = { ...answers };
+    if (novo[id] === valor) delete novo[id]; else novo[id] = valor;
+    aplicar(novo);
+  };
+  const valorExibido = (id, invertida) => {
+    const v = answers[id];
+    if (!v || !invertida || v === "nsei") return v;
+    return v === "sim" ? "nao" : "sim";
+  };
+  const qDe = (id) => id === "recomendaria"
+    ? { id, texto: "Você recomendaria este filme?", favoravel: "sim", tipo: "normal", cat: "Núcleo" }
+    : PERGUNTAS.find((p) => p.id === id);
+
+  /* Aprofundamento condicional: só onde houve sentimento forte. */
+  const blocos = [];
+  if (answers.lacre_forcado === "sim") blocos.push({
+    titulo: "Você marcou lacração — onde ela aparece?",
+    ids: ["empoderamento_feminino", "mary_sue", "vilao_idiota", "mensagem_bem_encaixada", "mulher_protagonista"],
+  });
+  if (answers.atuacoes_forcadas === "sim") blocos.push({
+    titulo: "Atuações não convenceram — o que pesou?",
+    ids: ["elenco_apoio_bom", "protagonista_carismatico", "vilao_bem_construido"],
+  });
+  if (answers.arte_caprichada === "sim" && ["amei", "gostei"].includes(verdict)) blocos.push({
+    titulo: "Visual elogiado — o que brilhou?",
+    ids: ["fotografia_bonita", "cenarios_convincentes", "figurino_combina", "efeitos_convincentes"],
+  });
+  if (answers.historia_prende === "nao") blocos.push({
+    titulo: "A história não prendeu — por quê?",
+    ids: ["furos_incomodam", "dialogos_naturais"],
+  });
+  if (audioMode === "dublado") blocos.push({
+    titulo: "Assistiu dublado",
+    ids: ["dublagem_natural", "sincronia_labial", "vozes_combinam"],
+  });
+  if (efeitosAplicavel) blocos.push({
+    titulo: "Efeitos e CGI",
+    ids: ["efeitos_convincentes", "cgi_destoa", "efeitos_exagerados"],
+  });
+  const idsCondicionais = new Set(blocos.flatMap((b) => b.ids));
+  const restantes = PERGUNTAS.filter((q) => !IDS_NUCLEO.has(q.id) && !idsCondicionais.has(q.id));
+
+  const alternarTag = (id) => aplicar(answers, tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]);
+  const adicionarManual = (texto, tipo, impacto) => {
+    const limpo = String(texto || "").trim().slice(0, 140);
+    if (!limpo || manualItems.some((i) => i.texto.toLowerCase() === limpo.toLowerCase())) return;
+    aplicar(answers, tags, [...manualItems, { id: uid(), texto: limpo, tipo, impacto }]);
+    setManualTexto("");
+  };
+  const impactoPadrao = (tipo) => (tipo === "elogio" ? "soma" : "tira");
+
   const salvar = async () => {
     if (!r.contadas) return;
     setSalvando(true);
@@ -813,7 +990,9 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
         genresEn: filme.genresEn || [], director: filme.director || "", runtime: filme.runtime || "",
         imdbRating: filme.imdbRating || "", descriptionPt: filme.descriptionPt || "", trailerYtId: filme.trailerYtId || "",
       },
-      answers, score: r.nota, base: r.base, lacracoes: r.lacracoes,
+      answers, verdict, tags, manualItems, audioMode, efeitosAplicavel,
+      score: r.nota, base: r.base, lacracoes: r.lacracoes,
+      ajustes: r.ajustes, ajusteTags: r.ajusteTags, ajusteManual: r.ajusteManual,
       review: review.trim(), favorite: favorito,
       watchedWhere: onde.trim(), watchedDate: data,
       createdAt: existente?.createdAt || agoraISO(), updatedAt: agoraISO(),
@@ -822,47 +1001,139 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
     setSalvando(false);
   };
 
+  const linhaDeep = (id) => {
+    const q = qDe(id);
+    return html`<${PerguntaLinha} key=${id} q=${q} texto=${q.texto} valor=${answers[id]}
+      onResponder=${(v) => responder(id, v, false)} />`;
+  };
+
   return html`<${Modal} onFechar=${onFechar}>
     <h2>${existente ? "Editar avaliação" : "Avaliar"}: ${filme.title}</h2>
     <div class="q-cabecalho">
       <${Anel} nota=${r.contadas ? r.nota : null} mini=${true} />
       <div class="q-info">
         <strong>${r.contadas ? veredito(r.nota) : "Responda para ver a nota"}</strong>
+        ${verdict ? html` <span class="sub">· seu veredito: ${rotuloVeredito(verdict)}</span>` : null}
         ${delta !== null && delta !== 0
           ? html` <span class=${"delta " + (delta > 0 ? "sobe" : "desce")}>${delta > 0 ? "+" : ""}${fmtNota(delta)}</span>` : null}
-        <div class="sub">base ${fmtNota(r.base)} (${r.favoraveis}/${r.contadas} favoráveis) − ${r.lacracoes} lacração(ões) · ${r.respondidas}/28 respondidas</div>
-        <div class="progresso"><div style=${{ width: (r.respondidas / 28 * 100) + "%" }}></div></div>
+        <div class="sub">base ${fmtNota(r.base)} (${r.favoraveis}/${r.contadas} favoráveis) − ${r.lacracoes} lacração(ões)${r.ajustes ? " " + (r.ajustes > 0 ? "+" : "−") + " " + fmtNota(Math.abs(r.ajustes)) + " tags/manuais" : ""} · núcleo ${nucleoRespondidas}/10</div>
+        <div class="progresso"><div style=${{ width: progresso + "%" }}></div></div>
       </div>
       <${Selos} ev=${evPrevia} />
     </div>
-    <p class="sinopse">Responda sim, não ou não sei. A nota sai das respostas favoráveis e <strong>cada lacração marcada tira 1 ponto</strong>.
-      Mulher protagonista sozinha não tira nota. Verde soma, vermelho derruba, listrado é lacração.</p>
-    ${CATEGORIAS.map(([cat, qs]) => {
-      const respondidasCat = qs.filter(([id]) => answers[id]).length;
-      return html`<div key=${cat}>
-        <div class="cat-titulo"><span>${cat}</span>
-          <span class=${"cat-prog" + (respondidasCat === qs.length ? " completa" : "")}>
-            ${respondidasCat}/${qs.length}${respondidasCat === qs.length ? " · completa" : ""}</span>
-        </div>
-        ${qs.map(([id, texto]) => {
-          const q = PERGUNTAS.find((p) => p.id === id);
-          const valor = answers[id];
-          const icone = !valor || valor === "nsei" ? "" :
-            q.tipo === "lacracao" && valor === "sim" ? "megafone" :
-            q.tipo === "neutro" || q.tipo === "informativa" ? "check" :
-            valor === q.favoravel ? "check" : "fechar";
-          return html`<div key=${id} class=${"pergunta " + classePergunta(q, valor)}>
-            <span class="texto">${texto}${icone ? html`<span class="resp-icone"><${Icone} nome=${icone} tamanho=${16} /></span>` : null}</span>
-            <span class="opcoes">
-              ${[["sim", "Sim"], ["nao", "Não"], ["nsei", "Não sei"]].map(([v, rotulo]) => html`
-                <button key=${v} type="button"
-                  class=${"opcao " + (valor === v ? classeResposta(q, v) : "")}
-                  onClick=${() => responder(q, v)}>${rotulo}</button>`)}
-            </span>
-          </div>`;
-        })}
-      </div>`;
+
+    <div class="cat-titulo"><span>1 · No geral, o que você achou?</span></div>
+    <div class="vereditos" role="group" aria-label="Veredito geral">
+      ${VEREDITOS.map(([id, rotulo, icone]) => html`<button key=${id} type="button" aria-pressed=${verdict === id}
+        class=${"veredito-btn" + (verdict === id ? " ativo v-" + id : "")}
+        onClick=${() => setVerdict(verdict === id ? "" : id)}>
+        <${Icone} nome=${icone} tamanho=${19} /><span>${rotulo}</span></button>`)}
+    </div>
+
+    <div class="cat-titulo"><span>2 · As 10 perguntas do núcleo</span>
+      <span class=${"cat-prog" + (nucleoRespondidas === 10 ? " completa" : "")}>${nucleoRespondidas}/10</span></div>
+    <p class="sinopse">Sim, não ou não sei. Com o veredito + o núcleo você já pode salvar —
+      o app só aprofunda onde você demonstrou sentimento forte. Cada lacração marcada tira 1 ponto;
+      mulher protagonista sozinha não tira nota.</p>
+    ${NUCLEO.map(([id, texto, invertida]) => {
+      const q = invertida ? { ...qDe(id), favoravel: "sim", tipo: "normal" } : qDe(id);
+      return html`<${PerguntaLinha} key=${id} q=${q} texto=${texto}
+        valor=${valorExibido(id, invertida)} onResponder=${(v) => responder(id, v, invertida)} />`;
     })}
+
+    <div class="cat-titulo"><span>Contexto (abre só o que se aplica)</span></div>
+    <div class="contexto-linha">
+      <span class="contexto-rotulo">Como assistiu?</span>
+      <span class="chips">
+        ${[["dublado", "Dublado"], ["legendado", "Legendado"], ["original", "Original"]].map(([v, rotulo]) => html`
+          <button key=${v} type="button" aria-pressed=${audioMode === v}
+            class=${"chip" + (audioMode === v ? " ativo" : "")}
+            onClick=${() => setAudioMode(audioMode === v ? "" : v)}>${rotulo}</button>`)}
+      </span>
+    </div>
+    <div class="contexto-linha">
+      <span class="contexto-rotulo">Tem efeitos/CGI relevantes?</span>
+      <span class="chips">
+        ${[[true, "Sim"], [false, "Não"]].map(([v, rotulo]) => html`
+          <button key=${rotulo} type="button" aria-pressed=${efeitosAplicavel === v}
+            class=${"chip" + (efeitosAplicavel === v ? " ativo" : "")}
+            onClick=${() => setEfeitosAplicavel(v)}>${rotulo}</button>`)}
+      </span>
+    </div>
+
+    ${blocos.map((bloco) => html`<div key=${bloco.titulo} class="bloco-condicional">
+      <div class="cat-titulo"><span>${bloco.titulo}</span></div>
+      ${bloco.ids.map(linhaDeep)}
+    </div>`)}
+
+    <div class="aprofundar-linha">
+      <button class="btn" type="button" aria-expanded=${completo} onClick=${() => setCompleto(!completo)}>
+        <${Icone} nome=${completo ? "fechar" : "mais"} tamanho=${17} />
+        ${completo ? "Fechar modo completo" : "Aprofundar: responder as 28 perguntas"}</button>
+      <span class="sub">Pra dissecar o filme inteiro, sem obrigação.</span>
+    </div>
+    ${completo ? CATEGORIAS.map(([cat, qs]) => {
+      const visiveis = qs.filter(([id]) => restantes.some((q) => q.id === id));
+      if (!visiveis.length) return null;
+      return html`<div key=${cat}>
+        <div class="cat-titulo"><span>${cat}</span></div>
+        ${visiveis.map(([id]) => linhaDeep(id))}
+      </div>`;
+    }) : null}
+
+    <div class="cat-titulo"><span>3 · Tags rápidas</span></div>
+    <div class="chips tags-selecao">
+      ${TAGS_RAPIDAS.map(([id, rotulo, deltaTag, icone]) => html`<button key=${id} type="button"
+        aria-pressed=${tags.includes(id)} class=${"chip tag-selecionavel" + (tags.includes(id) ? " ativo" : "")}
+        onClick=${() => alternarTag(id)}>
+        <${Icone} nome=${icone} tamanho=${15} />${rotulo} <small>${deltaTag > 0 ? "+" : ""}${fmtNota(deltaTag)}</small></button>`)}
+    </div>
+
+    <div class="cat-titulo"><span>4 · Seus pontos manuais</span></div>
+    <p class="sinopse">Adicione o que o questionário não pegou — ex.: “não gostou do final”,
+      “muita conveniência pra facilitar a vida do protagonista”. Classifique e escolha o impacto:
+      elogio/crítica valem 0,3 ponto, lacração tira 1 e conta pro selo.</p>
+    <div class="chips">
+      ${SUGESTOES_MANUAL.map(([texto, tipo]) => html`<button key=${texto} type="button" class="chip sugestao-manual"
+        onClick=${() => adicionarManual(texto, tipo, impactoPadrao(tipo))}>
+        <${Icone} nome="mais" tamanho=${14} />${texto}</button>`)}
+    </div>
+    <div class="manual-form">
+      <input value=${manualTexto} maxLength="140" placeholder="Escreva seu ponto…"
+        aria-label="Texto do ponto manual"
+        onInput=${(e) => setManualTexto(e.target.value)}
+        onKeyDown=${(e) => { if (e.key === "Enter") { e.preventDefault(); adicionarManual(manualTexto, manualTipo, manualImpacto); } }} />
+      <div class="manual-opcoes" role="group" aria-label="Tipo do ponto">
+        ${TIPOS_MANUAL.map(([id, rotulo, icone]) => html`<button key=${id} type="button" aria-pressed=${manualTipo === id}
+          class=${"chip" + (manualTipo === id ? " ativo" : "")}
+          onClick=${() => { setManualTipo(id); setManualImpacto(impactoPadrao(id)); }}>
+          <${Icone} nome=${icone} tamanho=${15} />${rotulo}</button>`)}
+      </div>
+      <div class="manual-opcoes" role="group" aria-label="Impacto na nota">
+        ${[["registra", "Só registra"], ["soma", "Soma ponto"], ["tira", "Tira ponto"]].map(([id, rotulo]) => html`
+          <button key=${id} type="button" aria-pressed=${manualImpacto === id}
+            disabled=${manualTipo === "lacracao" && id === "soma"}
+            class=${"chip" + (manualImpacto === id ? " ativo" : "")}
+            onClick=${() => setManualImpacto(id)}>${rotulo}${id !== "registra" ? " (" + (manualTipo === "lacracao" ? "−1,0" : (id === "soma" ? "+" : "−") + "0,3") + ")" : ""}</button>`)}
+      </div>
+      <button class="btn btn-primario" type="button" disabled=${!manualTexto.trim()}
+        onClick=${() => adicionarManual(manualTexto, manualTipo, manualImpacto)}>
+        <${Icone} nome="mais" tamanho=${17} />Adicionar ponto</button>
+    </div>
+    ${manualItems.length ? html`<div class="manual-lista">
+      ${manualItems.map((item) => {
+        const tipo = TIPOS_MANUAL.find(([t]) => t === item.tipo) || TIPOS_MANUAL[1];
+        const imp = impactoManual(item);
+        return html`<div key=${item.id} class=${"manual-item manual-" + item.tipo}>
+          <${Icone} nome=${tipo[2]} tamanho=${17} />
+          <span class="manual-texto">${item.texto}<small>${tipo[1]} · ${imp ? (imp > 0 ? "+" : "") + fmtNota(imp) + " na nota" : "só registra"}</small></span>
+          <button class="btn-icone" type="button" aria-label=${"Remover ponto: " + item.texto}
+            onClick=${() => aplicar(answers, tags, manualItems.filter((i) => i.id !== item.id))}>
+            <${Icone} nome="lixeira" tamanho=${17} /></button>
+        </div>`;
+      })}
+    </div>` : null}
+
     <div class="campo"><label>Resenha (opcional)</label>
       <textarea rows="4" value=${review} onInput=${(e) => setReview(e.target.value)} placeholder="O que você achou do filme?"></textarea></div>
     <div class="campo-linha">
@@ -876,7 +1147,7 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
     </label>
     <div class="resumo-nota">
       <span class=${"nota-grande " + classeNota(r.nota)}>${r.contadas ? fmtNota(r.nota) : "–"}</span>
-      <span class="sub">${r.contadas ? veredito(r.nota) + " · avaliando como " + perfil.name : "Responda pelo menos uma pergunta que conta para a nota."}</span>
+      <span class="sub">${r.contadas ? veredito(r.nota) + " · avaliando como " + perfil.name : "Responda pelo menos uma pergunta do núcleo para salvar."}</span>
       <${Selos} ev=${evPrevia} />
       <button class="btn btn-primario" type="button" disabled=${!r.contadas || salvando}
         style=${{ marginLeft: "auto" }} onClick=${salvar}>${salvando ? "Salvando…" : "Salvar avaliação"}</button>
