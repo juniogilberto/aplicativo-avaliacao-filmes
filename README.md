@@ -1,96 +1,146 @@
-# Aplicativo de Filmes — versão GitHub Pages
+# 🎬 Aplicativo de Filmes
 
-App de avaliação de filmes em pt-BR, publicado em
-**https://juniogilberto.github.io/aplicativo-avaliacao-filmes/**
+Avalie os filmes que você assiste com um questionário de sim ou não, receba uma
+nota de 0 a 10 com selos automáticos e veja as avaliações de todo mundo num
+banco compartilhado — cada pessoa no seu perfil, todos vendo a visão global.
 
-Sem build e sem dependências pagas: só `index.html`, `styles.css` e `app.js`,
-com bibliotecas via CDN (esm.sh).
+**▶️ Usar agora:** https://juniogilberto.github.io/aplicativo-avaliacao-filmes/
 
-## Arquitetura
+![GitHub Pages](https://img.shields.io/badge/hospedagem-GitHub%20Pages-222?logo=github)
+![Sem build](https://img.shields.io/badge/build-nenhum-success)
+![Custo](https://img.shields.io/badge/custo-R%24%200-brightgreen)
+![Banco](https://img.shields.io/badge/banco-p%C3%BAblico%20gratuito-blue)
 
-- **React 18** (via CDN, sem build) + **htm** no lugar de JSX.
-- **Three.js** no fundo: poeira dourada de cinema + anel, leve, com
-  `prefers-reduced-motion` respeitado, pausa quando a aba está oculta e
-  densidade menor no celular.
-- **Catálogo gratuito Cinemeta v3** (sem chave): populares, lançamentos,
-  gêneros, busca por título em qualquer idioma (ex.: "Xamã: O Exorcista Pagão"
-  encontra *Shaman*, 2025), capas reais, título localizado + original.
-- **Sinopse em PT-BR** via tradução gratuita MyMemory, com cache no navegador;
-  se o limite gratuito estourar, mostra o original com aviso e botão de retry.
-- Cadastro manual com capa para filme indie/desconhecido fora do catálogo.
+Sem conta, sem instalação e sem custo: é só abrir o link, escolher (ou criar)
+o seu perfil e avaliar.
 
-## Interface (igual à versão Muse)
+---
 
-- **Explorar** com busca grande no topo, destaque, populares/lançamentos/gêneros.
-- **Detalhe do filme**: capa, fundo, sinopse PT-BR, avaliações de todos lado a
-  lado com anel de nota, régua 0–10 (marcas de aprovado 6,0 e ótimo 8,5),
-  selos-carimbo, sugestões de sequências/franquia e parecidos para avaliar.
-- **Questionário de 28 perguntas** sim/não/não sei em 8 categorias (técnico,
-  visual, efeitos, dublagem, roteiro, atuação, mensagens/lacração, personagens),
-  com respostas coloridas pelo efeito (verde ✓ soma, vermelho ✕ derruba,
-  vermelho listrado 📣 é lacração, azul é neutro), cabeçalho fixo com nota,
-  veredito, variação da última resposta, progresso e selos ao vivo.
-- **Nota 0–10** pela proporção de respostas favoráveis; **cada lacração marcada
-  tira 1 ponto**. "Tem mulher protagonista?" sozinha não tira nota.
-  Calibração: a pergunta de fotografia é informativa (não entra na base) para
-  reproduzir exatamente as notas da versão Muse nos dados reais do Gilberto
-  (Hostel = 10; O Albergue 2 = base 3,2 − 3 lacrações = 0,2).
-- **Selos automáticos**: 🏆 Ótimo filme (8,5+), ✅ Filme aprovado (6+),
-  📣 Lacração alta (2+ lacrações) — na capa, no detalhe, no questionário,
-  nas estatísticas e no ranking.
-- **Biblioteca global** abrindo em **Todos**, com filtro por perfil, favoritos,
-  quero-ver, busca por filme/quem avaliou e ordenação.
-- **Estatísticas globais**: média, contagem de selos, por perfil, favoráveis
-  por categoria e ranking de todo mundo.
-- Favoritos ⭐, quero-ver 👀, resenha, data e onde assistiu.
-- Configurações, exportar/importar JSON ocultos atrás da engrenagem ⚙️ discreta.
+## ✨ Funcionalidades
 
-## Banco de dados público e gratuito (gambiarra assumida)
+- **Busca por título em qualquer idioma** — procure por “Xamã: O Exorcista
+  Pagão”, “Um Sonho de Liberdade” ou “El laberinto del fauno” e encontre o
+  filme, exibido com o título localizado e o original.
+- **Catálogo completo** — populares, lançamentos e gêneros, dos blockbusters
+  aos filmes independentes e desconhecidos, com capas reais.
+- **Cadastro manual** — filme que não está em catálogo nenhum pode ser
+  cadastrado à mão, com capa e sinopse.
+- **Sinopse em português brasileiro**, traduzida automaticamente quando o
+  catálogo só traz o texto em inglês.
+- **Avaliação por questionário** — 28 perguntas de sim / não / não sei, sem
+  estrelinhas nem sliders: a nota nasce das suas respostas.
+- **Selos automáticos** — 🏆 Ótimo filme, ✅ Filme aprovado e
+  📣 Lacração alta, visíveis na capa, no detalhe do filme e nas estatísticas.
+- **Biblioteca global** — um banco só para todo mundo. Cada avaliação fica
+  gravada no perfil de quem avaliou, o mesmo filme pode ter uma nota de cada
+  pessoa, e todos veem todas as avaliações juntas (com filtro por perfil).
+- **Favoritos, quero-ver, resenha, data e onde assistiu** em cada filme.
+- **Estatísticas e ranking** globais, por perfil e por categoria.
+- **Sugestões** de sequências, filmes da mesma franquia e parecidos para
+  avaliar em seguida.
+- **Exportar / importar** suas avaliações em JSON (backup), escondido atrás
+  da engrenagem ⚙️ junto das configurações.
+- **Interface de cinema** — tema escuro, fundo 3D leve e respostas do
+  questionário coloridas pelo efeito na nota, com a nota atualizando ao vivo
+  enquanto você responde.
 
-Não existe banco compartilhado sério, gratuito, sem conta e sem segredo a
-partir de uma página estática. As opções testadas ao vivo em 2026-12-29:
+## 🧮 Como a nota é calculada
 
-| Candidato | Resultado do teste |
+A avaliação é um questionário de **28 perguntas** divididas em 8 categorias:
+técnico, visual, efeitos, dublagem, roteiro, atuação, mensagens/lacração e
+personagens. Entre elas estão perguntas como “tem empoderamento feminino
+forçado?”, “a personagem é uma Mary Sue?” e “o vilão é idiota?”.
+
+| Regra | Como funciona |
 |---|---|
-| kvdb.io | cria bucket, mas escrita exige verificar e-mail (403) |
-| npoint.io | criação retornou 500 |
-| jsonblob.com | bloqueado por Cloudflare (403) |
-| extendsclass | criação retornou erro 500 |
-| getpantry.cloud | timeout |
-| api.restful-api.dev | funciona com CORS, mas limita ~1 KB por objeto (resenha longa não cabe) |
-| **Relays públicos do Nostr** | **funcionou**: escrita + leitura confirmadas em 4 relays, conteúdo de vários KB |
+| Nota base | Percentual de respostas favoráveis, convertido para 0–10 |
+| Lacração | Cada lacração marcada tira **1 ponto** da nota final |
+| Mulher protagonista | Sozinha, **não tira nota** — é uma pergunta neutra |
+| Não sei | Não entra na conta, nem a favor nem contra |
 
-**Escolhido: relays públicos do Nostr** (`nos.lol`, `relay.damus.io`,
-`relay.primal.net`, `offchain.pub`).
+Os selos são automáticos a partir da nota final:
 
-- Um banco só para todo mundo: cada avaliação é um evento **kind 30078**
-  substituível (tag `d = afilmes:eval:<id>`), assinado com a chave do app
-  embutida no código público, gravada no perfil de quem avaliou.
-- Todos leem tudo (visão global); filtro por perfil na interface; editar/apagar
-  só a própria avaliação **na interface** — no servidor não há trava.
-- Apagar = publicar tombstone (`deleted: true`) com o mesmo `d`.
-- Fallback: cópia em `localStorage` + fila de sincronização quando os relays
-  não respondem; sincroniza ao voltar a conexão.
-- Seed idempotente: as avaliações reais do Gilberto (Hostel e O Albergue 2,
-  vindas da versão Muse) já foram publicadas nos relays e também estão no
-  código como fallback; entram só se o id não existir no banco, sem duplicar
-  em visitas seguintes. Se ele editar, a versão do banco (mais nova) manda.
+| Selo | Critério |
+|---|---|
+| 🏆 Ótimo filme | Nota 8,5 ou mais |
+| ✅ Filme aprovado | Nota 6,0 ou mais |
+| 📣 Lacração alta | 2 ou mais lacrações marcadas |
 
-### Limitações honestas do banco público
+## 🗄️ Banco de dados público e gratuito
 
-- **Adulterável**: a chave de assinatura está no código público de propósito
-  (banco sem conta). Quem inspecionar a página pode escrever, editar ou apagar
-  qualquer registro. É o preço da gambiarra gratuita sem conta.
-- **Retenção dos relays**: relays públicos podem apagar eventos antigos ou
-  sair do ar. Mitigação: 4 relays em paralelo, cópia local em cada navegador,
-  seed embutido e exportação JSON na engrenagem.
-- **Perfil sem senha**: qualquer pessoa pode selecionar um perfil existente
-  (inclusive "Gilberto") e avaliar como ele. Trava real exigiria login
-  (ex.: Supabase Auth gratuito) — próximo passo se quiser.
-- Sem tempo real: a lista atualiza ao abrir/recarregar a página.
+Não há servidor próprio nem conta paga. As avaliações ficam num **banco
+público gratuito** feito com relays públicos do protocolo
+[Nostr](https://nostr.com): cada avaliação é um registro assinado gravado em
+vários relays ao mesmo tempo, e o aplicativo lê de todos eles ao abrir.
 
-## Publicação
+Isso significa, com honestidade:
 
-GitHub Pages servindo a branch `main`, raiz do repositório
-`juniogilberto/aplicativo-avaliacao-filmes`. Para atualizar, basta subir
-`index.html`, `styles.css`, `app.js` e este `README.md`.
+- ✅ **Funciona de verdade e de graça** — qualquer pessoa com o link avalia e
+  todo mundo vê, sem criar conta em lugar nenhum.
+- ✅ **Cópia local e fila de sincronização** — se os relays não responderem,
+  o app mostra a cópia guardada no aparelho, salva suas avaliações localmente
+  e sincroniza quando a conexão voltar.
+- ⚠️ **É público de verdade** — quem inspecionar o código consegue escrever
+  no banco, inclusive avaliar usando o nome de outro perfil. A regra “só o
+  dono edita a própria avaliação” é aplicada pela interface, não por um
+  servidor. Para o uso entre conhecidos, funciona; não é um cofre.
+- ⚠️ **Relays podem sair do ar** — por isso são vários, com cópia local,
+  dados iniciais embutidos e exportação em JSON como backup.
+
+Um banco com login e trava de verdade no servidor (por exemplo, Supabase
+gratuito com autenticação) é o caminho natural se um dia isso deixar de ser
+“por enquanto”.
+
+## 🏗️ Arquitetura
+
+| Parte | Tecnologia |
+|---|---|
+| Interface | [React](https://react.dev) 18 + [htm](https://github.com/developit/htm), sem etapa de build |
+| Fundo 3D | [Three.js](https://threejs.org) — poeira dourada de cinema, leve e pausável |
+| Hospedagem | [GitHub Pages](https://pages.github.com) (estático, gratuito) |
+| Catálogo de filmes | [Cinemeta](https://v3-cinemeta.strem.io) — gratuito, sem chave de API |
+| Sinopses em PT-BR | Tradução automática gratuita com cache local |
+| Banco compartilhado | Relays públicos do [Nostr](https://nostr.com) + `localStorage` |
+| Dependências | Embutidas na pasta `vendor/` — o app não depende de CDN para abrir |
+
+O projeto inteiro é HTML, CSS e JavaScript puros servidos como arquivos
+estáticos. As bibliotecas ficam versionadas no próprio repositório, então a
+tela inicial abre mesmo se qualquer CDN externa estiver fora do ar; catálogo
+e banco carregam em segundo plano, com tempo limite e aviso discreto quando
+algo não responde — nunca uma tela de “carregando” infinita.
+
+## 🚀 Como rodar localmente
+
+Não precisa instalar nada além de um servidor de arquivos qualquer:
+
+```bash
+git clone https://github.com/juniogilberto/aplicativo-avaliacao-filmes.git
+cd aplicativo-avaliacao-filmes
+python3 -m http.server 8000
+```
+
+Depois abra http://localhost:8000 no navegador. (Abrir o `index.html`
+direto do disco não funciona, porque o navegador bloqueia módulos JavaScript
+via `file://`.)
+
+## 🤝 Como contribuir
+
+1. Faça um fork do repositório e crie uma branch para a sua mudança.
+2. Mantenha o espírito do projeto: gratuito, sem build, leve e em português.
+3. Teste abrindo o app localmente — inclusive a biblioteca, que já vem com
+   avaliações de exemplo.
+4. Abra um pull request descrevendo o que mudou e por quê.
+
+Sugestões e relatos de problema também são bem-vindos nas
+[issues](https://github.com/juniogilberto/aplicativo-avaliacao-filmes/issues).
+
+## 📄 Licença e uso
+
+Projeto pessoal, aberto para uso e estudo. Os dados de catálogo (títulos,
+capas e sinopses) pertencem às suas respectivas fontes e são exibidos apenas
+para identificação dos filmes. As avaliações publicadas no banco público são
+de responsabilidade de quem as escreveu.
+
+---
+
+Feito para quem leva filme a sério — inclusive a parte de tirar ponto. 🎬

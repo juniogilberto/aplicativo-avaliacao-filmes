@@ -6,9 +6,8 @@
 <title>Aplicativo de Filmes — Avaliações</title>
 <meta name="description" content="Avalie filmes com questionário sim/não, nota 0–10, selos e avaliações globais por perfil. Banco público gratuito, sem conta.">
 <meta name="theme-color" content="#0b0e17">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=3">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
-<link rel="preconnect" href="https://esm.sh">
 <link rel="preconnect" href="https://images.metahub.space">
 </head>
 <body>
@@ -20,6 +19,18 @@
   </div>
 </div>
 <noscript><p style="text-align:center;padding:2rem">Este aplicativo precisa de JavaScript ativado.</p></noscript>
-<script type="module" src="app.js"></script>
+<script>
+  // Watchdog de boot: nunca deixar "Carregando…" para sempre.
+  window.__afilmesMontado = false;
+  setTimeout(function () {
+    if (!window.__afilmesMontado) {
+      document.getElementById("root").innerHTML =
+        '<div class="boot"><div class="boot-logo">🎬</div>' +
+        '<p>O aplicativo demorou demais para abrir.<br>Verifique sua conexão e tente de novo.</p>' +
+        '<button class="btn btn-primario" onclick="location.reload()">Recarregar</button></div>';
+    }
+  }, 10000);
+</script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

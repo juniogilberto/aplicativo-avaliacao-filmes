@@ -6,10 +6,10 @@
    pública do app (embutida abaixo de propósito — banco público, sem conta,
    adulterável por quem inspecionar o código; trava de dono só na interface).
    Fallback: localStorage + fila de sincronização. Veja o README.md. */
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "https://esm.sh/react@18.3.1";
-import { createRoot } from "https://esm.sh/react-dom@18.3.1/client?deps=react@18.3.1";
-import htm from "https://esm.sh/htm@3.1.1";
-import { finalizeEvent } from "https://esm.sh/nostr-tools@2.7.2/pure";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "./vendor/react.js";
+import { createRoot } from "./vendor/react-dom.js";
+import htm from "./vendor/htm.js";
+import { finalizeEvent } from "./vendor/nostr.js";
 
 const html = htm.bind(React.createElement);
 const fmtNota = (n) => (n === null || n === undefined || Number.isNaN(Number(n)) ? "–" : Number(n).toFixed(1).replace(".", ","));
@@ -172,7 +172,7 @@ const LS = {
 const lerJSON = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch { return padrao; } };
 const gravarJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* cheio: ignora */ } };
 
-function conectarRelay(url, timeoutMs = 9000) {
+function conectarRelay(url, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     let ws;
     try { ws = new WebSocket(url); } catch (e) { return reject(e); }
@@ -187,7 +187,7 @@ async function publicarEvento(evento) {
     const ws = await conectarRelay(url);
     try {
       const ok = await new Promise((resolve) => {
-        const to = setTimeout(() => resolve(false), 8000);
+        const to = setTimeout(() => resolve(false), 6000);
         ws.onmessage = (msg) => {
           try {
             const m = JSON.parse(msg.data);
@@ -216,7 +216,7 @@ async function buscarDoBanco() {
     const ws = await conectarRelay(url);
     try {
       await new Promise((resolve) => {
-        const to = setTimeout(resolve, 10000);
+        const to = setTimeout(resolve, 6000);
         ws.onmessage = (msg) => {
           try {
             const m = JSON.parse(msg.data);
@@ -264,8 +264,14 @@ const GENEROS = [
   ["Romance", "Romance"], ["Terror", "Horror"], ["Suspense", "Thriller"],
 ];
 const GENERO_PT = Object.fromEntries(GENEROS.filter(([, en]) => en).map(([pt, en]) => [en, pt]));
+async function fetchComTimeout(url, ms = 8000) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { signal: ctrl.signal }); }
+  finally { clearTimeout(to); }
+}
 async function buscarCatalogo(url) {
-  const r = await fetch(url);
+  const r = await fetchComTimeout(url);
   if (!r.ok) throw new Error("Catálogo respondeu " + r.status);
   return (await r.json()).metas || [];
 }
@@ -273,7 +279,7 @@ const catalogoPopulares = () => buscarCatalogo(CATALOGOS + "/top/catalog/movie/t
 const catalogoGenero = (en) => buscarCatalogo(CATALOGOS + "/top/catalog/movie/top/genre=" + encodeURIComponent(en) + ".json");
 const buscarTitulo = (q) => buscarCatalogo(CINEMETA + "/catalog/movie/top/search=" + encodeURIComponent(q) + ".json");
 async function detalheCatalogo(id) {
-  const r = await fetch(CINEMETA + "/meta/movie/" + encodeURIComponent(id) + ".json");
+  const r = await fetchComTimeout(CINEMETA + "/meta/movie/" + encodeURIComponent(id) + ".json");
   if (!r.ok) throw new Error("Detalhe respondeu " + r.status);
   return (await r.json()).meta;
 }
@@ -298,7 +304,7 @@ async function traduzir(texto) {
     const partes = texto.match(/.{1,450}(?:\s|$)/g) || [texto];
     const traduzidas = [];
     for (const p of partes) {
-      const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(p.trim()) + "&langpair=en|pt-BR");
+      const r = await fetchComTimeout("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(p.trim()) + "&langpair=en|pt-BR");
       const j = await r.json();
       const t = j && j.responseData && j.responseData.translatedText;
       if (!t || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(t)) throw new Error("limite");
@@ -316,7 +322,7 @@ async function iniciarFundo3D() {
   if (!canvas) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   let THREE;
-  try { THREE = await import("https://esm.sh/three@0.160.0"); } catch { return; }
+  try { THREE = await import("./vendor/three.js"); } catch { return; }
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene();
@@ -1148,5 +1154,15 @@ function CadastroManual({ tituloInicial, onFechar, onContinuar }) {
   <//>`;
 }
 
-iniciarFundo3D();
-createRoot(document.getElementById("root")).render(html`<${App} />`);
+try {
+  createRoot(document.getElementById("root")).render(html`<${App} />`);
+  window.__afilmesMontado = true;
+} catch (e) {
+  document.getElementById("root").innerHTML =
+    '<div class="boot"><div class="boot-logo">🎬</div>' +
+    '<p>Algo falhou ao abrir o aplicativo.</p>' +
+    '<button class="btn btn-primario" onclick="location.reload()">Recarregar</button></div>';
+  console.error(e);
+}
+// Fundo 3D é enfeite: carrega depois, nunca bloqueia a interface.
+setTimeout(() => { iniciarFundo3D(); }, 600);
