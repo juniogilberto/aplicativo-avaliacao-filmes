@@ -91,9 +91,9 @@ function calcularNota(answers) {
 function selosDe(ev) {
   if (!ev || ev.score === null || ev.score === undefined) return [];
   const s = [];
-  if (ev.score >= 8.5) s.push(["🏆 Ótimo filme", "selo-otimo"]);
-  else if (ev.score >= 6) s.push(["✅ Filme aprovado", "selo-aprovado"]);
-  if ((ev.lacracoes || 0) >= 2) s.push(["📣 Lacração alta", "selo-lacracao"]);
+  if (ev.score >= 8.5) s.push(["Ótimo filme", "selo-otimo", "trofeu"]);
+  else if (ev.score >= 6) s.push(["Filme aprovado", "selo-aprovado", "check-circulo"]);
+  if ((ev.lacracoes || 0) >= 2) s.push(["Lacração alta", "selo-lacracao", "megafone"]);
   return s;
 }
 const classeNota = (n) => (n >= 8.5 ? "nota-ouro" : n >= 6 ? "nota-verde" : n >= 4 ? "nota-laranja" : "nota-vermelha");
@@ -316,14 +316,17 @@ async function traduzir(texto) {
   } catch { return { texto, traduzido: false }; }
 }
 
-/* ---------------- Fundo 3D leve (Three.js): poeira dourada de cinema ---------------- */
+/* ---------------- Fundo 3D leve (Three.js): poeira azul de cinema ---------------- */
 async function iniciarFundo3D() {
   const canvas = document.getElementById("bg3d");
   if (!canvas) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   let THREE;
   try { THREE = await import("./vendor/three.js"); } catch { return; }
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "low-power" });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "low-power" });
+  } catch { return; /* sem WebGL: interface segue sem o fundo 3D */ }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
@@ -338,7 +341,7 @@ async function iniciarFundo3D() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const pontos = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: 0xf5c542, size: 0.07, transparent: true, opacity: 0.75,
+    color: 0x3ea6ff, size: 0.07, transparent: true, opacity: 0.75,
     blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   scene.add(pontos);
@@ -380,11 +383,111 @@ async function iniciarFundo3D() {
 }
 
 /* ---------------- Componentes visuais ---------------- */
+/* ---------------- Ícones flat minimalistas (SVG inline, traço consistente) ---------------- */
+const ICONES = {
+  filme: ["M4 5h16v14H4z", "M4 9h16", "M4 15h16", "M8 5v14", "M16 5v14"],
+  play: ["M9 6l9 6-9 6z"],
+  bussola: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16", "M15.5 8.5l-2 5-5 2 2-5z"],
+  biblioteca: ["M5 4v16", "M9.5 4v16", "M14 5l4.2-1L21 19l-4.2 1z"],
+  grafico: ["M5 20V11", "M12 20V5", "M19 20v-6", "M3.5 20h17"],
+  busca: ["M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12", "M16 16l4.5 4.5"],
+  usuario: ["M12 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7", "M5 20c1.4-3.2 4-4.5 7-4.5s5.6 1.3 7 4.5"],
+  usuarios: ["M9 6a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 9 6", "M3.5 19.5c1.2-2.8 3.2-4 5.5-4s4.3 1.2 5.5 4", "M15.5 6.6a3.2 3.2 0 0 1 0 5.8", "M17.8 15.8c1.3.6 2.3 1.8 2.9 3.7"],
+  mais: ["M12 5v14", "M5 12h14"],
+  engrenagem: ["M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6", "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"],
+  chevron: ["M6 9.5l6 6 6-6"],
+  check: ["M5 12.5l4.5 4.5L19 7.5"],
+  "check-circulo": ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16", "M8.5 12.5l2.5 2.5 4.5-5.5"],
+  fechar: ["M6 6l12 12M18 6L6 18"],
+  estrela: ["M12 4l2.3 4.9 5.4.7-3.9 3.7 1 5.3L12 16.1l-4.8 2.5 1-5.3-3.9-3.7 5.4-.7z"],
+  marcador: ["M7 4h10v16l-5-3.6L7 20z"],
+  olho: ["M3 12c2.4-3.8 5.4-5.7 9-5.7S18.6 8.2 21 12c-2.4 3.8-5.4 5.7-9 5.7S5.4 15.8 3 12", "M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6"],
+  trofeu: ["M8 4h8v5a4 4 0 0 1-8 0z", "M8 5H5a3 3 0 0 0 3.2 4M16 5h3a3 3 0 0 1-3.2 4", "M12 13v3", "M8.5 20h7M10 16h4l.7 4H9.3z"],
+  megafone: ["M4 10v4h3l7 4V6l-7 4z", "M14 9.5a4 4 0 0 1 0 5M16.8 7.5a7 7 0 0 1 0 9", "M7 14l1.2 5h2.6L9.8 14.6"],
+  filtro: ["M4 5h16l-6.2 7.2V19l-3.6-1.8v-5z"],
+  ordenar: ["M8 5v13M5.5 15.5L8 18l2.5-2.5", "M16 19V6M13.5 8.5L16 6l2.5 2.5"],
+  chama: ["M12 3.5c.8 3-1.2 4.4-2.4 5.8C8.4 10.7 7.5 12 7.5 14a4.5 4.5 0 0 0 9 0c0-1.2-.5-2.3-1.2-3.3-.5 1-1.2 1.6-2.2 2 .4-3-.1-6.2-1.1-9.2z"],
+  novidade: ["M12 4l1.6 4.6L18 10l-4.4 1.4L12 16l-1.6-4.6L6 10l4.4-1.4z", "M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"],
+  menu: ["M4.5 7h15M4.5 12h15M4.5 17h15"],
+  pontos: ["M12 6h.01M12 12h.01M12 18h.01"],
+  baixar: ["M12 4v10M7.5 10.5L12 15l4.5-4.5", "M5 19h14"],
+  enviar: ["M12 14V4M7.5 8.5L12 4l4.5 4.5", "M5 19h14"],
+  lixeira: ["M5 6.5h14M10 6V4h4v2M7 6.5l.8 13h8.4l.8-13M10.5 10v6M13.5 10v6"],
+  lapis: ["M5 19l.9-3.8L16.5 4.6a2.1 2.1 0 0 1 3 3L8.8 18.1z", "M14.8 6.3l2.9 2.9"],
+  calendario: ["M5 6h14v13H5z", "M5 10h14M9 4v4M15 4v4"],
+  banco: ["M12 4c4.4 0 7 1 7 2.2S16.4 8.4 12 8.4 5 7.4 5 6.2 7.6 4 12 4", "M5 6.2v11.6c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2V6.2", "M5 12c0 1.2 3.1 2.2 7 2.2s7-1 7-2.2"],
+  relogio: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16", "M12 8v4.5l3 2"],
+  coracao: ["M12 19.5S5 15.5 5 10a3.8 3.8 0 0 1 7-2.2A3.8 3.8 0 0 1 19 10c0 5.5-7 9.5-7 9.5z"],
+  globo: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16", "M4.5 9.5h15M4.5 14.5h15M12 4c2.2 2.2 3.3 4.9 3.3 8S14.2 17.8 12 20c-2.2-2.2-3.3-4.9-3.3-8S9.8 6.2 12 4"],
+};
+function Icone({ nome, tamanho }) {
+  const caminhos = ICONES[nome] || ICONES.filme;
+  return html`<svg class="icone" width=${tamanho || 20} height=${tamanho || 20} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    ${caminhos.map((d, i) => html`<path key=${i} d=${d} />`)}
+  </svg>`;
+}
+function Avatar({ nome, tamanho }) {
+  const inicial = (nome || "?").trim().charAt(0).toUpperCase() || "?";
+  return html`<span class="avatar" style=${tamanho ? { width: tamanho + "px", height: tamanho + "px", fontSize: Math.round(tamanho * 0.44) + "px" } : null} aria-hidden="true">${inicial}</span>`;
+}
+
+/* Menu dropdown acessível: clique fora e Esc fecham, setas navegam, foco volta ao botão. */
+function Dropdown({ rotulo, icone, children, itens, alinhamento, classeBotao, titulo }) {
+  const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef(null);
+  const botaoRef = useRef(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e) => { if (caixaRef.current && !caixaRef.current.contains(e.target)) setAberto(false); };
+    const tecla = (e) => {
+      if (e.key === "Escape") { setAberto(false); botaoRef.current?.focus(); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const opcoes = [...caixaRef.current.querySelectorAll("[role=menuitem]:not([disabled])")];
+        if (!opcoes.length) return;
+        e.preventDefault();
+        const atual = opcoes.indexOf(document.activeElement);
+        const proxima = e.key === "ArrowDown"
+          ? opcoes[(atual + 1) % opcoes.length]
+          : opcoes[(atual - 1 + opcoes.length) % opcoes.length];
+        proxima.focus();
+      }
+    };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", tecla); };
+  }, [aberto]);
+  return html`<span class="dropdown" ref=${caixaRef}>
+    <button ref=${botaoRef} type="button" class=${classeBotao || "btn btn-mini btn-dropdown"}
+      aria-haspopup="menu" aria-expanded=${aberto} title=${titulo || rotulo}
+      onClick=${(e) => { e.stopPropagation(); setAberto(!aberto); }}>
+      ${children || html`<span class="dd-rotulo">${icone ? html`<${Icone} nome=${icone} tamanho=${18} />` : null}<span>${rotulo}</span></span>`}
+      <${Icone} nome="chevron" tamanho=${16} />
+    </button>
+    ${aberto ? html`<span class=${"dropdown-menu" + (alinhamento === "direita" ? " direita" : "")} role="menu">
+      ${itens.map((item, i) => item.separador
+        ? html`<span key=${"s" + i} class="dropdown-separador" role="separator"></span>`
+        : item.cabecalho
+          ? html`<span key=${"h" + i} class="dropdown-cabecalho">${item.cabecalho}</span>`
+          : html`<button key=${item.rotulo + i} type="button" role="menuitem" disabled=${!!item.desabilitado}
+              class=${"dropdown-item" + (item.perigo ? " perigo" : "") + (item.marcado ? " marcado" : "")}
+              onClick=${(e) => { e.stopPropagation(); setAberto(false); item.acao && item.acao(); }}>
+              ${item.avatar ? html`<${Avatar} nome=${item.avatar} tamanho=${28} />`
+                : item.icone ? html`<${Icone} nome=${item.icone} tamanho=${18} />`
+                : html`<span class="dropdown-espaco"></span>`}
+              <span class="dropdown-texto">${item.rotulo}${item.detalhe ? html`<small>${item.detalhe}</small>` : null}</span>
+              ${item.marcado ? html`<${Icone} nome="check" tamanho=${17} />` : null}
+              ${item.contador !== undefined ? html`<span class="contador">${item.contador}</span>` : null}
+            </button>`)}
+    </span>` : null}
+  </span>`;
+}
+
 function Selos({ ev, capa }) {
   const s = selosDe(ev);
   if (!s.length) return null;
   return html`<div class=${"selos" + (capa ? " selos-capa" : "")}>
-    ${s.map(([t, c]) => html`<span key=${c} class=${"selo " + c}>${t}</span>`)}
+    ${s.map(([t, c, ic]) => html`<span key=${c} class=${"selo " + c}><${Icone} nome=${ic} tamanho=${14} />${t}</span>`)}
   </div>`;
 }
 function Anel({ nota, mini }) {
@@ -394,7 +497,7 @@ function Anel({ nota, mini }) {
     <div>${fmtNota(nota)}</div>
   </div>`;
 }
-function CartaoFilme({ filme, avaliacoes, onAbrir }) {
+function CartaoFilme({ filme, avaliacoes, onAbrir, onAvaliar, onQueroVer }) {
   const evs = avaliacoes.filter((e) => e.movie.id === filme.id && e.status !== "quero-ver");
   const melhor = evs.length ? Math.max(...evs.map((e) => e.score)) : null;
   const melhorEv = evs.find((e) => e.score === melhor);
@@ -402,7 +505,14 @@ function CartaoFilme({ filme, avaliacoes, onAbrir }) {
       onKeyDown=${(e) => { if (e.key === "Enter") onAbrir(filme); }}>
     ${filme.poster
       ? html`<img loading="lazy" src=${filme.poster} alt=${"Capa de " + filme.title} />`
-      : html`<div class="sem-capa">🎬</div>`}
+      : html`<div class="sem-capa"><${Icone} nome="filme" tamanho=${52} /></div>`}
+    <span class="cartao-menu" onClick=${(e) => e.stopPropagation()}>
+      <${Dropdown} alinhamento="direita" classeBotao="btn-icone btn-icone-capa" titulo="Ações do filme" itens=${[
+        { rotulo: "Ver detalhes", icone: "olho", acao: () => onAbrir(filme) },
+        ...(onAvaliar ? [{ rotulo: "Avaliar filme", icone: "lapis", acao: () => onAvaliar(filme) }] : []),
+        ...(onQueroVer ? [{ rotulo: "Quero ver", icone: "marcador", acao: () => onQueroVer(filme) }] : []),
+      ]}><${Icone} nome="pontos" tamanho=${20} /><//>
+    </span>
     ${melhor !== null ? html`<span class=${"nota-badge " + classeNota(melhor)}>${fmtNota(melhor)}</span>` : null}
     ${melhorEv ? html`<${Selos} ev=${melhorEv} capa=${true} />` : null}
     <div class="info">
@@ -412,20 +522,29 @@ function CartaoFilme({ filme, avaliacoes, onAbrir }) {
     </div>
   </article>`;
 }
-function CartaoAvaliacao({ ev, perfil, onAbrir }) {
+function CartaoAvaliacao({ ev, perfil, onAbrir, onAvaliar, onApagar }) {
   const queroVer = ev.status === "quero-ver";
   return html`<article class="cartao" tabIndex="0" onClick=${() => onAbrir(ev.movie)}
       onKeyDown=${(e) => { if (e.key === "Enter") onAbrir(ev.movie); }}>
     ${ev.movie.poster
       ? html`<img loading="lazy" src=${ev.movie.poster} alt=${"Capa de " + ev.movie.title} />`
-      : html`<div class="sem-capa">🎬</div>`}
+      : html`<div class="sem-capa"><${Icone} nome="filme" tamanho=${52} /></div>`}
+    <span class="cartao-menu" onClick=${(e) => e.stopPropagation()}>
+      <${Dropdown} alinhamento="direita" classeBotao="btn-icone btn-icone-capa" titulo="Ações da avaliação" itens=${[
+        { rotulo: "Ver detalhes", icone: "olho", acao: () => onAbrir(ev.movie) },
+        ...(ev.profileId === perfil.id && onAvaliar && !queroVer
+          ? [{ rotulo: "Editar minha avaliação", icone: "lapis", acao: () => onAvaliar(ev.movie, ev) }] : []),
+        ...(ev.profileId === perfil.id && onApagar
+          ? [{ separador: true }, { rotulo: queroVer ? "Remover do quero-ver" : "Apagar minha avaliação", icone: "lixeira", perigo: true, acao: () => onApagar(ev) }] : []),
+      ]}><${Icone} nome="pontos" tamanho=${20} /><//>
+    </span>
     ${queroVer
-      ? html`<span class="nota-badge" style=${{ background: "#4da3ff", color: "#06263f" }}>👀</span>`
+      ? html`<span class="nota-badge nota-quero-ver"><${Icone} nome="marcador" tamanho=${18} /></span>`
       : html`<span class=${"nota-badge " + classeNota(ev.score)}>${fmtNota(ev.score)}</span>`}
     ${!queroVer ? html`<${Selos} ev=${ev} capa=${true} />` : null}
     <div class="info">
-      <div class="titulo">${ev.favorite ? "⭐ " : ""}${ev.movie.title}</div>
-      <div class="sub">${queroVer ? "Quero ver · " : ""}Avaliação de ${ev.profileName}${ev.profileId === perfil.id ? " (você)" : ""}${!queroVer ? " · " + veredito(ev.score) : ""}</div>
+      <div class="titulo">${ev.favorite ? html`<span class="fav-icone"><${Icone} nome="estrela" tamanho=${16} /></span>` : null}${ev.movie.title}</div>
+      <div class="sub sub-perfil"><${Avatar} nome=${ev.profileName} tamanho=${20} /><span>${queroVer ? "Quero ver · " : ""}${ev.profileName}${ev.profileId === perfil.id ? " (você)" : ""}${!queroVer ? " · " + veredito(ev.score) : ""}</span></div>
       ${!queroVer ? html`<${Selos} ev=${ev} />` : null}
     </div>
   </article>`;
@@ -439,7 +558,7 @@ function Modal({ onFechar, children }) {
   }, [onFechar]);
   return html`<div class="modal-fundo" onClick=${(e) => { if (e.target.classList.contains("modal-fundo")) onFechar(); }}>
     <div class="modal" role="dialog" aria-modal="true">
-      <button class="modal-fechar" type="button" aria-label="Fechar" onClick=${onFechar}>✕</button>
+      <button class="modal-fechar" type="button" aria-label="Fechar" onClick=${onFechar}><${Icone} nome="fechar" tamanho=${19} /></button>
       ${children}
     </div>
   </div>`;
@@ -505,7 +624,7 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
       <img src=${meta.background} alt="" /><div class="veu"></div><h2>${meta.title}</h2>
     </div>` : html`<h2>${meta.title}</h2>`}
     <div class="detalhe-topo">
-      ${meta.poster ? html`<img src=${meta.poster} alt=${"Capa de " + meta.title} />` : html`<div class="sem-capa" style=${{ width: "190px" }}>🎬</div>`}
+      ${meta.poster ? html`<img src=${meta.poster} alt=${"Capa de " + meta.title} />` : html`<div class="sem-capa" style=${{ width: "190px" }}><${Icone} nome="filme" tamanho=${56} /></div>`}
       <div class="detalhe-info">
         <p class="sub">
           ${meta.originalTitle !== meta.title ? html`Título original: <strong>${meta.originalTitle}</strong><br />` : null}
@@ -524,10 +643,12 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
             : html`<p class="sinopse">Sem sinopse no catálogo.</p>`}
         <div class="acoes">
           <button class="btn btn-primario" type="button" onClick=${() => onAvaliar(meta, minha && minha.status !== "quero-ver" ? minha : null)}>
-            ${minha && minha.status !== "quero-ver" ? "Editar minha avaliação" : "Avaliar filme"}</button>
+            <${Icone} nome="lapis" tamanho=${18} />${minha && minha.status !== "quero-ver" ? "Editar minha avaliação" : "Avaliar filme"}</button>
           ${!minha || minha.status !== "quero-ver"
-            ? html`<button class="btn" type="button" onClick=${() => onQueroVer(meta, minha)}>👀 Quero ver</button>` : null}
-          ${minha ? html`<button class="btn btn-perigo" type="button" onClick=${() => onApagar(minha)}>Apagar ${minha.status === "quero-ver" ? "do quero-ver" : "minha avaliação"}</button>` : null}
+            ? html`<button class="btn" type="button" onClick=${() => onQueroVer(meta, minha)}><${Icone} nome="marcador" tamanho=${18} />Quero ver</button>` : null}
+          ${minha ? html`<${Dropdown} rotulo="Mais ações" icone="pontos" itens=${[
+            { rotulo: minha.status === "quero-ver" ? "Remover do quero-ver" : "Apagar minha avaliação", icone: "lixeira", perigo: true, acao: () => onApagar(minha) },
+          ]} />` : null}
         </div>
       </div>
     </div>
@@ -536,7 +657,7 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
     ${avaliadas.length ? avaliadas.map((ev) => html`<div key=${ev.id} class="avaliacao-card">
       <div class="avaliacao-topo">
         <div>
-          <strong>${ev.favorite ? "⭐ " : ""}${ev.profileName}</strong>${ev.profileId === perfil.id ? " (você)" : ""}
+          <strong class="nome-perfil"><${Avatar} nome=${ev.profileName} tamanho=${26} />${ev.profileName}${ev.favorite ? html`<span class="fav-icone"><${Icone} nome="estrela" tamanho=${15} /></span>` : null}</strong>${ev.profileId === perfil.id ? " (você)" : ""}
           <span class="sub"> · ${veredito(ev.score)} · base ${fmtNota(ev.base)} − ${ev.lacracoes} lacração(ões)</span>
           <${Selos} ev=${ev} />
           ${ev.review ? html`<p class="sinopse">${ev.review}</p>` : null}
@@ -548,12 +669,12 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
       <div class="regua-legenda"><span>0</span><span>aprovado 6,0</span><span>ótimo 8,5</span><span>10</span></div>
     </div>`) : html`<p class="status">Ninguém avaliou ainda. Seja o primeiro!</p>`}
     ${evs.some((e) => e.status === "quero-ver")
-      ? html`<p class="sub">👀 Querem ver: ${evs.filter((e) => e.status === "quero-ver").map((e) => e.profileName).join(", ")}</p>` : null}
+      ? html`<p class="sub sub-perfil"><${Icone} nome="marcador" tamanho=${16} /><span>Querem ver: ${evs.filter((e) => e.status === "quero-ver").map((e) => e.profileName).join(", ")}</span></p>` : null}
 
     ${sugestoes.sequencias.length ? html`<h3>Sequências / franquia para avaliar</h3>
-      <div class="grid-mini">${sugestoes.sequencias.map((f) => html`<${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${onAbrirFilme} />`)}</div>` : null}
+      <div class="grid-mini">${sugestoes.sequencias.map((f) => html`<${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${onAbrirFilme} onAvaliar=${(filme) => onAvaliar(filme, null)} onQueroVer=${(filme) => onQueroVer(filme, null)} />`)}</div>` : null}
     ${sugestoes.parecidos.length ? html`<h3>Parecidos para avaliar</h3>
-      <div class="grid-mini">${sugestoes.parecidos.map((f) => html`<${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${onAbrirFilme} />`)}</div>` : null}
+      <div class="grid-mini">${sugestoes.parecidos.map((f) => html`<${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${onAbrirFilme} onAvaliar=${(filme) => onAvaliar(filme, null)} onQueroVer=${(filme) => onQueroVer(filme, null)} />`)}</div>` : null}
   <//>`;
 }
 
@@ -631,17 +752,17 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
       return html`<div key=${cat}>
         <div class="cat-titulo"><span>${cat}</span>
           <span class=${"cat-prog" + (respondidasCat === qs.length ? " completa" : "")}>
-            ${respondidasCat}/${qs.length}${respondidasCat === qs.length ? " ✓ completa" : ""}</span>
+            ${respondidasCat}/${qs.length}${respondidasCat === qs.length ? " · completa" : ""}</span>
         </div>
         ${qs.map(([id, texto]) => {
           const q = PERGUNTAS.find((p) => p.id === id);
           const valor = answers[id];
           const icone = !valor || valor === "nsei" ? "" :
-            q.tipo === "lacracao" && valor === "sim" ? " 📣" :
-            q.tipo === "neutro" || q.tipo === "informativa" ? " •" :
-            valor === q.favoravel ? " ✓" : " ✕";
+            q.tipo === "lacracao" && valor === "sim" ? "megafone" :
+            q.tipo === "neutro" || q.tipo === "informativa" ? "check" :
+            valor === q.favoravel ? "check" : "fechar";
           return html`<div key=${id} class=${"pergunta " + classePergunta(q, valor)}>
-            <span class="texto">${texto}${icone}</span>
+            <span class="texto">${texto}${icone ? html`<span class="resp-icone"><${Icone} nome=${icone} tamanho=${16} /></span>` : null}</span>
             <span class="opcoes">
               ${[["sim", "Sim"], ["nao", "Não"], ["nsei", "Não sei"]].map(([v, rotulo]) => html`
                 <button key=${v} type="button"
@@ -661,7 +782,7 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
         <input type="date" value=${data} onInput=${(e) => setData(e.target.value)} /></div>
     </div>
     <label class="sub" style=${{ display: "flex", gap: ".5rem", alignItems: "center", cursor: "pointer" }}>
-      <input type="checkbox" checked=${favorito} onChange=${(e) => setFavorito(e.target.checked)} /> ⭐ Marcar como favorito
+      <input type="checkbox" checked=${favorito} onChange=${(e) => setFavorito(e.target.checked)} /><${Icone} nome="estrela" tamanho=${17} /> Marcar como favorito
     </label>
     <div class="resumo-nota">
       <span class=${"nota-grande " + classeNota(r.nota)}>${r.contadas ? fmtNota(r.nota) : "–"}</span>
@@ -702,13 +823,13 @@ function Estatisticas({ avaliacoes }) {
     <div class="stats-grid">
       <div class="stat"><div class="valor">${avaliadas.length}</div><div class="rotulo">avaliações globais</div></div>
       <div class="stat"><div class=${"valor " + classeNota(media)}>${fmtNota(media)}</div><div class="rotulo">nota média global</div></div>
-      <div class="stat"><div class="valor">🏆 ${otimos}</div><div class="rotulo">Ótimo filme 8,5+ (${pct(otimos)})</div></div>
-      <div class="stat"><div class="valor">✅ ${aprovados}</div><div class="rotulo">Filme aprovado 6+ (${pct(aprovados)})</div></div>
-      <div class="stat"><div class="valor">📣 ${lacracaoAlta}</div><div class="rotulo">Lacração alta 2+ (${pct(lacracaoAlta)})</div></div>
+      <div class="stat"><div class="valor valor-icone ouro"><${Icone} nome="trofeu" tamanho=${30} />${otimos}</div><div class="rotulo">Ótimo filme 8,5+ (${pct(otimos)})</div></div>
+      <div class="stat"><div class="valor valor-icone verde"><${Icone} nome="check-circulo" tamanho=${30} />${aprovados}</div><div class="rotulo">Filme aprovado 6+ (${pct(aprovados)})</div></div>
+      <div class="stat"><div class="valor valor-icone vermelho"><${Icone} nome="megafone" tamanho=${30} />${lacracaoAlta}</div><div class="rotulo">Lacração alta 2+ (${pct(lacracaoAlta)})</div></div>
     </div>
     <h3>Por perfil</h3>
     <table class="ranking"><thead><tr><th>Perfil</th><th>Avaliações</th><th>Média</th></tr></thead>
-      <tbody>${porPerfil.map((p) => html`<tr key=${p.id}><td>${p.nome}</td><td>${p.qtd}</td>
+      <tbody>${porPerfil.map((p) => html`<tr key=${p.id}><td><span class="nome-perfil"><${Avatar} nome=${p.nome} tamanho=${24} />${p.nome}</span></td><td>${p.qtd}</td>
         <td class=${classeNota(p.media)}><strong>${fmtNota(p.media)}</strong></td></tr>`)}</tbody></table>
     <h3>Respostas favoráveis por categoria</h3>
     ${porCategoria.map(({ cat, pct: p }) => html`<div key=${cat} class="barra-cat">
@@ -719,7 +840,7 @@ function Estatisticas({ avaliacoes }) {
     <h3>Ranking global</h3>
     <table class="ranking"><thead><tr><th>#</th><th>Filme</th><th>Quem avaliou</th><th>Nota</th><th>Selos</th></tr></thead>
       <tbody>${ranking.map((ev, i) => html`<tr key=${ev.id}><td>${i + 1}</td><td>${ev.movie.title}</td>
-        <td>${ev.profileName}</td><td class=${classeNota(ev.score)}><strong>${fmtNota(ev.score)}</strong></td>
+        <td><span class="nome-perfil"><${Avatar} nome=${ev.profileName} tamanho=${24} />${ev.profileName}</span></td><td class=${classeNota(ev.score)}><strong>${fmtNota(ev.score)}</strong></td>
         <td><${Selos} ev=${ev} /></td></tr>`)}</tbody></table>
   </div>`;
 }
@@ -746,7 +867,7 @@ function Configuracoes({ dbInfo, avaliacoes, onFechar, onImportar, toast }) {
     } catch (err) { toast("Importação falhou: " + err.message); }
   };
   return html`<${Modal} onFechar=${onFechar}>
-    <h2>⚙️ Configurações</h2>
+    <h2 class="titulo-icone"><${Icone} nome="engrenagem" tamanho=${24} />Configurações</h2>
     <details class="config-secao" open>
       <summary>Banco de dados público e gratuito</summary>
       <p class="sinopse">As avaliações ficam num banco público gratuito feito com <strong>relays públicos do Nostr</strong>:
@@ -761,13 +882,13 @@ function Configuracoes({ dbInfo, avaliacoes, onFechar, onImportar, toast }) {
       <summary>Regras da nota e selos</summary>
       <p class="sinopse">Questionário de 28 perguntas sim/não/não sei. A nota base (0–10) sai da proporção de
         respostas favoráveis; <strong>cada lacração marcada tira 1 ponto</strong>. “Tem mulher protagonista?”
-        sozinha não tira nota. Selos: 🏆 Ótimo filme (8,5+), ✅ Filme aprovado (6+), 📣 Lacração alta (2+ lacrações).</p>
+        sozinha não tira nota. Selos: Ótimo filme (8,5+), Filme aprovado (6+) e Lacração alta (2+ lacrações).</p>
     </details>
     <details class="config-secao">
       <summary>Exportar / importar</summary>
       <div class="acoes">
-        <button class="btn" type="button" onClick=${exportar}>Exportar avaliações (JSON)</button>
-        <label class="btn" htmlFor="impInput">Importar JSON</label>
+        <button class="btn" type="button" onClick=${exportar}><${Icone} nome="baixar" tamanho=${18} />Exportar avaliações (JSON)</button>
+        <label class="btn" htmlFor="impInput"><${Icone} nome="enviar" tamanho=${18} />Importar JSON</label>
         <input id="impInput" type="file" accept="application/json" className="oculto" onChange=${importar} />
       </div>
     </details>
@@ -920,7 +1041,7 @@ function App() {
     };
     setDetalhe(null);
     await salvarAvaliacao(ev, true);
-    toast("“" + filme.title + "” entrou no seu quero-ver 👀");
+    toast("“" + filme.title + "” entrou no seu quero-ver.");
     setAba("biblioteca");
   };
 
@@ -971,50 +1092,141 @@ function App() {
   };
   const destaque = modoExplorar === "populares" && filmesExplorar.length
     ? filmesExplorar.find((f) => f.background) || filmesExplorar[0] : null;
+  const [filtrosExp, setFiltrosExp] = useState({ decada: "todas", imdb: "todos", avaliacao: "todas" });
+  const decadasExp = useMemo(() => {
+    const mapa = new Map();
+    for (const f of filmesExplorar) {
+      const ano = parseInt(f.year, 10);
+      if (!ano) continue;
+      const d = String(Math.floor(ano / 10) * 10);
+      mapa.set(d, (mapa.get(d) || 0) + 1);
+    }
+    return [...mapa.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filmesExplorar]);
+  const filmesVisiveis = useMemo(() => filmesExplorar.filter((f) => {
+    if (filtrosExp.decada !== "todas") {
+      const ano = parseInt(f.year, 10);
+      if (!ano || String(Math.floor(ano / 10) * 10) !== filtrosExp.decada) return false;
+    }
+    if (filtrosExp.imdb !== "todos" && !(parseFloat(f.imdbRating) >= parseFloat(filtrosExp.imdb))) return false;
+    const avaliado = avaliacoes.some((e) => e.movie.id === f.id && e.status !== "quero-ver");
+    if (filtrosExp.avaliacao === "avaliados" && !avaliado) return false;
+    if (filtrosExp.avaliacao === "nao-avaliados" && avaliado) return false;
+    return true;
+  }), [filmesExplorar, filtrosExp, avaliacoes]);
+  const filtrosExpAtivos = Object.values(filtrosExp).filter((v) => v !== "todas" && v !== "todos").length;
 
-  /* Biblioteca */
-  const [filtroBib, setFiltroBib] = useState("todos");
+  /* Biblioteca: filtros inteligentes combináveis */
+  const [filtrosBib, setFiltrosBib] = useState({
+    perfil: "todos", selo: "todos", faixa: "todas", genero: "todos", decada: "todas", status: "todos",
+  });
   const [buscaBib, setBuscaBib] = useState("");
   const [ordemBib, setOrdemBib] = useState("recentes");
+  const generosBib = useMemo(() => {
+    const mapa = new Map();
+    for (const ev of avaliacoes) for (const g of ev.movie.genres || []) mapa.set(g, (mapa.get(g) || 0) + 1);
+    return [...mapa.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [avaliacoes]);
+  const decadasBib = useMemo(() => {
+    const mapa = new Map();
+    for (const ev of avaliacoes) {
+      const ano = parseInt(ev.movie.year, 10);
+      if (!ano) continue;
+      const d = String(Math.floor(ano / 10) * 10);
+      mapa.set(d, (mapa.get(d) || 0) + 1);
+    }
+    return [...mapa.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [avaliacoes]);
+  const contarBib = useCallback((teste) => avaliacoes.filter(teste).length, [avaliacoes]);
   const listaBib = useMemo(() => {
     const termo = buscaBib.trim().toLowerCase();
     let lista = avaliacoes.filter((ev) => {
-      if (filtroBib === "favoritos" && !ev.favorite) return false;
-      if (filtroBib === "quero-ver" && ev.status !== "quero-ver") return false;
-      if (filtroBib !== "todos" && filtroBib !== "favoritos" && filtroBib !== "quero-ver" && ev.profileId !== filtroBib) return false;
+      if (filtrosBib.perfil !== "todos" && ev.profileId !== filtrosBib.perfil) return false;
+      if (filtrosBib.status === "favoritos" && !ev.favorite) return false;
+      if (filtrosBib.status === "quero-ver" && ev.status !== "quero-ver") return false;
+      if (filtrosBib.status === "avaliados" && ev.status === "quero-ver") return false;
+      if (filtrosBib.selo === "otimo" && !(ev.score >= 8.5)) return false;
+      if (filtrosBib.selo === "aprovado" && !(ev.score >= 6 && ev.score < 8.5)) return false;
+      if (filtrosBib.selo === "lacracao" && !((ev.lacracoes || 0) >= 2)) return false;
+      if (filtrosBib.faixa !== "todas") {
+        if (ev.score === null || ev.score === undefined) return false;
+        const [min, max] = filtrosBib.faixa.split("-").map(Number);
+        if (ev.score < min || ev.score > max) return false;
+      }
+      if (filtrosBib.genero !== "todos" && !(ev.movie.genres || []).includes(filtrosBib.genero)) return false;
+      if (filtrosBib.decada !== "todas") {
+        const ano = parseInt(ev.movie.year, 10);
+        if (!ano || String(Math.floor(ano / 10) * 10) !== filtrosBib.decada) return false;
+      }
       if (termo && !ev.movie.title.toLowerCase().includes(termo) &&
           !(ev.movie.originalTitle || "").toLowerCase().includes(termo) &&
-          !ev.profileName.toLowerCase().includes(termo)) return false;
+          !ev.profileName.toLowerCase().includes(termo) &&
+          !(ev.movie.genres || []).join(" ").toLowerCase().includes(termo)) return false;
       return true;
     });
     if (ordemBib === "nota-maior") lista = [...lista].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     if (ordemBib === "nota-menor") lista = [...lista].sort((a, b) => (a.score ?? 99) - (b.score ?? 99));
     if (ordemBib === "titulo") lista = [...lista].sort((a, b) => a.movie.title.localeCompare(b.movie.title));
+    if (ordemBib === "ano-novo") lista = [...lista].sort((a, b) => String(b.movie.year).localeCompare(String(a.movie.year)));
+    if (ordemBib === "ano-velho") lista = [...lista].sort((a, b) => String(a.movie.year).localeCompare(String(b.movie.year)));
     return lista;
-  }, [avaliacoes, filtroBib, buscaBib, ordemBib]);
+  }, [avaliacoes, filtrosBib, buscaBib, ordemBib]);
+  const filtrosBibAtivos = Object.values(filtrosBib).filter((v) => v !== "todos" && v !== "todas").length;
+  const limparFiltrosBib = () => {
+    setFiltrosBib({ perfil: "todos", selo: "todos", faixa: "todas", genero: "todos", decada: "todas", status: "todos" });
+    setBuscaBib("");
+  };
+  const itemFiltro = (campo, valor, rotulo, icone, contador) => ({
+    rotulo, icone, contador, marcado: filtrosBib[campo] === valor,
+    acao: () => setFiltrosBib((f) => ({ ...f, [campo]: valor })),
+  });
 
   return html`<div>
     <header class="topo">
-      <div class="marca">🎬 <strong>Aplicativo de Filmes</strong></div>
+      <div class="topo-esquerda">
+        <${Dropdown} alinhamento="esquerda" classeBotao="btn-icone" titulo="Menu principal" itens=${[
+          { cabecalho: "Navegar" },
+          { rotulo: "Explorar", icone: "bussola", marcado: aba === "explorar", acao: () => setAba("explorar") },
+          { rotulo: "Biblioteca global", icone: "biblioteca", marcado: aba === "biblioteca", contador: avaliacoes.length, acao: () => setAba("biblioteca") },
+          { rotulo: "Estatísticas", icone: "grafico", marcado: aba === "estatisticas", acao: () => setAba("estatisticas") },
+          { separador: true },
+          { rotulo: "Cadastrar filme manualmente", icone: "mais", acao: () => setManualAberto(true) },
+          { rotulo: "Configurações", icone: "engrenagem", acao: () => setConfigAberta(true) },
+        ]}><${Icone} nome="menu" tamanho=${22} /><//>
+        <button type="button" class="marca" onClick=${() => setAba("explorar")} aria-label="Aplicativo de Filmes — ir para Explorar">
+          <span class="marca-icone"><${Icone} nome="play" tamanho=${17} /></span>
+          <span class="marca-texto"><strong>Aplicativo de Filmes</strong><small>avaliações por perfil</small></span>
+        </button>
+      </div>
       <div class="perfil-box">
         <span class="db-status" title=${dbInfo.texto}>
           <span class=${"db-ponto " + (dbInfo.estado === "ok" ? "ok" : dbInfo.estado === "erro" ? "erro" : "")}></span>
-          <span class="sub">${dbInfo.estado === "ok" ? "banco público ativo" : dbInfo.estado === "erro" ? "modo local" : "conectando…"}</span>
+          <span class="sub db-rotulo">${dbInfo.estado === "ok" ? "banco público ativo" : dbInfo.estado === "erro" ? "modo local" : "conectando…"}</span>
         </span>
-        <label htmlFor="perfilSelect">Perfil:</label>
-        <select id="perfilSelect" value=${perfil.id} onChange=${(e) => trocarPerfil(e.target.value)}>
-          ${perfisConhecidos.map((p) => html`<option key=${p.id} value=${p.id}>${p.name}</option>`)}
-        </select>
-        <button class="btn btn-mini" type="button" onClick=${novoPerfil}>+ Perfil</button>
-        <button class="btn btn-mini btn-fantasma" type="button" title="Configurações" aria-label="Configurações"
-          onClick=${() => setConfigAberta(true)}>⚙️</button>
+        <${Dropdown} alinhamento="direita" classeBotao="btn-perfil" titulo="Perfil atual e troca de perfil" itens=${[
+          { cabecalho: "Avaliando como" },
+          ...perfisConhecidos.map((p) => ({
+            rotulo: p.name, avatar: p.name, marcado: p.id === perfil.id,
+            detalhe: avaliacoes.filter((e) => e.profileId === p.id).length + " registro(s)",
+            acao: () => trocarPerfil(p.id),
+          })),
+          { separador: true },
+          { rotulo: "Criar novo perfil", icone: "mais", acao: novoPerfil },
+          { rotulo: "Configurações", icone: "engrenagem", acao: () => setConfigAberta(true) },
+        ]}>
+          <${Avatar} nome=${perfil.name} tamanho=${34} />
+          <span class="perfil-nome">${perfil.name}</span>
+        <//>
       </div>
     </header>
 
-    <nav class="abas" role="tablist">
-      ${[["explorar", "Explorar"], ["biblioteca", "Biblioteca"], ["estatisticas", "Estatísticas"]].map(([id, rotulo]) => html`
+    <nav class="abas" role="tablist" aria-label="Seções do aplicativo">
+      ${[["explorar", "Explorar", "bussola"], ["biblioteca", "Biblioteca", "biblioteca"], ["estatisticas", "Estatísticas", "grafico"]].map(([id, rotulo, icone]) => html`
         <button key=${id} type="button" role="tab" aria-selected=${aba === id}
-          class=${"aba" + (aba === id ? " ativa" : "")} onClick=${() => setAba(id)}>${rotulo}</button>`)}
+          class=${"aba" + (aba === id ? " ativa" : "")} onClick=${() => setAba(id)}>
+          <${Icone} nome=${icone} tamanho=${19} /><span>${rotulo}</span>
+          ${id === "biblioteca" ? html`<span class="contador">${avaliacoes.length}</span>` : null}
+        </button>`)}
     </nav>
 
     <main>
@@ -1022,35 +1234,76 @@ function App() {
         <form class="busca" onSubmit=${submeterBusca}>
           <input type="search" value=${busca} onInput=${(e) => setBusca(e.target.value)}
             placeholder="Buscar filme pelo título em qualquer idioma…" autoComplete="off" aria-label="Buscar filme pelo título" />
-          <button class="btn btn-primario" type="submit">Buscar</button>
+          <button class="btn btn-primario btn-busca" type="submit" aria-label="Buscar"><${Icone} nome="busca" tamanho=${20} /><span>Buscar</span></button>
         </form>
         <p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.</p>
-        <div class="chips chips-rolagem">
-          <button type="button" class=${"chip" + (modoExplorar === "populares" ? " ativo" : "")}
-            onClick=${() => escolherGenero("", "Populares")}>🔥 Populares</button>
-          <button type="button" class=${"chip" + (modoExplorar === "lancamentos" ? " ativo" : "")}
-            onClick=${verLancamentos}>🆕 Lançamentos</button>
-          ${GENEROS.filter(([, en]) => en).map(([pt, en]) => html`
-            <button key=${en} type="button" class=${"chip" + (genero === en && modoExplorar === "genero" ? " ativo" : "")}
-              onClick=${() => escolherGenero(en, pt)}>${pt}</button>`)}
+        <div class="barra-filtros">
+          <div class="chips chips-rolagem">
+            <button type="button" class=${"chip" + (modoExplorar === "populares" ? " ativo" : "")}
+              onClick=${() => escolherGenero("", "Populares")}><${Icone} nome="chama" tamanho=${17} />Populares</button>
+            <button type="button" class=${"chip" + (modoExplorar === "lancamentos" ? " ativo" : "")}
+              onClick=${verLancamentos}><${Icone} nome="novidade" tamanho=${17} />Lançamentos</button>
+            <${Dropdown} rotulo=${genero && modoExplorar === "genero" ? (GENEROS.find(([, en]) => en === genero)?.[0] || "Gêneros") : "Gêneros"}
+              icone="filme" classeBotao=${"chip chip-dropdown" + (modoExplorar === "genero" && genero ? " ativo" : "")} itens=${[
+              { cabecalho: "Filtrar por gênero" },
+              { rotulo: "Todos os gêneros", icone: "globo", marcado: modoExplorar !== "genero" || !genero, acao: () => escolherGenero("", "Populares") },
+              ...GENEROS.filter(([, en]) => en).map(([pt, en]) => ({
+                rotulo: pt, marcado: genero === en && modoExplorar === "genero", acao: () => escolherGenero(en, pt),
+              })),
+            ]} />
+          </div>
+          <div class="filtros-acoes">
+            <${Dropdown} rotulo=${"Filtros" + (filtrosExpAtivos ? " (" + filtrosExpAtivos + ")" : "")} icone="filtro"
+              alinhamento="direita" classeBotao=${"btn btn-mini btn-dropdown" + (filtrosExpAtivos ? " com-filtro" : "")} itens=${[
+              { cabecalho: "Década" },
+              { rotulo: "Todas as décadas", marcado: filtrosExp.decada === "todas", contador: filmesExplorar.length,
+                acao: () => setFiltrosExp((f) => ({ ...f, decada: "todas" })) },
+              ...decadasExp.map(([d, qtd]) => ({
+                rotulo: "Anos " + d, marcado: filtrosExp.decada === d, contador: qtd,
+                acao: () => setFiltrosExp((f) => ({ ...f, decada: d })),
+              })),
+              { separador: true },
+              { cabecalho: "Nota IMDb mínima" },
+              ...[["todos", "Qualquer nota"], ["6", "6,0 ou mais"], ["7", "7,0 ou mais"], ["8", "8,0 ou mais"]].map(([v, r]) => ({
+                rotulo: r, marcado: filtrosExp.imdb === v,
+                contador: v === "todos" ? filmesExplorar.length : filmesExplorar.filter((f) => parseFloat(f.imdbRating) >= parseFloat(v)).length,
+                acao: () => setFiltrosExp((f) => ({ ...f, imdb: v })),
+              })),
+              { separador: true },
+              { cabecalho: "Avaliações" },
+              ...[["todas", "Todos"], ["avaliados", "Já avaliados"], ["nao-avaliados", "Ainda não avaliados"]].map(([v, r]) => ({
+                rotulo: r, marcado: filtrosExp.avaliacao === v,
+                acao: () => setFiltrosExp((f) => ({ ...f, avaliacao: v })),
+              })),
+              ...(filtrosExpAtivos ? [{ separador: true },
+                { rotulo: "Limpar filtros", icone: "fechar", acao: () => setFiltrosExp({ decada: "todas", imdb: "todos", avaliacao: "todas" }) }] : []),
+            ]} />
+          </div>
         </div>
         ${destaque ? html`<div class="hero" onClick=${() => setDetalhe(destaque)}>
           ${destaque.background ? html`<img class="fundo" src=${destaque.background} alt="" />` : null}
           <div class="veu"></div>
           <div class="hero-info">
-            <div class="rotulo">Destaque</div>
+            <div class="rotulo"><${Icone} nome="chama" tamanho=${15} />Destaque</div>
             <h2>${destaque.title}</h2>
             <div class="sub">${destaque.year || ""}${destaque.genres.length ? " · " + destaque.genres.join(", ") : ""}${destaque.imdbRating ? " · IMDb " + destaque.imdbRating : ""}</div>
           </div>
         </div>` : null}
         <div class="linha-titulo">
           <h2>${tituloExplorar}</h2>
-          <button class="btn btn-mini" type="button" onClick=${() => setManualAberto(true)}>+ Cadastrar manualmente</button>
+          <button class="btn btn-mini" type="button" onClick=${() => setManualAberto(true)}><${Icone} nome="mais" tamanho=${17} />Cadastrar manualmente</button>
         </div>
         ${statusExplorar === "Carregando…"
           ? html`<div class="grid">${Array.from({ length: 12 }).map((_, i) => html`<div key=${i} class="skeleton"></div>`)}</div>`
-          : html`<div class="grid">${filmesExplorar.map((f) => html`
-              <${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${setDetalhe} />`)}</div>`}
+          : html`<div>
+              <p class="sub resultado-contagem">${filmesVisiveis.length} filme(s)${filtrosExpAtivos ? " com os filtros atuais" : ""}</p>
+              <div class="grid">${filmesVisiveis.map((f) => html`
+                <${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${setDetalhe}
+                  onAvaliar=${(filme) => setQuestionario({ filme, existente: avaliacoes.find((e) => e.movie.id === filme.id && e.profileId === perfil.id && e.status !== "quero-ver") || null })}
+                  onQueroVer=${(filme) => queroVer(filme, avaliacoes.find((e) => e.movie.id === filme.id && e.profileId === perfil.id))} />`)}</div>
+              ${!filmesVisiveis.length && filmesExplorar.length ? html`<p class="status">Nenhum filme passa nos filtros atuais.
+                <button class="btn btn-mini" type="button" onClick=${() => setFiltrosExp({ decada: "todas", imdb: "todos", avaliacao: "todas" })}>Limpar filtros</button></p>` : null}
+            </div>`}
         ${statusExplorar && statusExplorar !== "Carregando…" ? html`<p class="status">${statusExplorar}
           ${modoExplorar === "busca" ? html` <button class="btn btn-mini" type="button" onClick=${() => setManualAberto(true)}>Cadastrar manualmente</button>` : null}
         </p>` : null}
@@ -1058,38 +1311,88 @@ function App() {
 
       ${aba === "biblioteca" ? html`<section>
         <div class="linha-titulo">
-          <h2>Biblioteca global</h2>
-          <input type="search" value=${buscaBib} onInput=${(e) => setBuscaBib(e.target.value)}
-            placeholder="Filtrar por filme ou quem avaliou…" aria-label="Filtrar biblioteca" />
+          <h2 class="titulo-icone"><${Icone} nome="biblioteca" tamanho=${24} />Biblioteca global</h2>
+          <span class="busca-mini">
+            <${Icone} nome="busca" tamanho=${18} />
+            <input type="search" value=${buscaBib} onInput=${(e) => setBuscaBib(e.target.value)}
+              placeholder="Filme, gênero ou quem avaliou…" aria-label="Filtrar biblioteca" />
+          </span>
         </div>
-        <p class="sub">Um banco só para todo mundo: cada avaliação fica no perfil de quem avaliou e todos veem tudo.</p>
-        <div class="chips">
-          <button type="button" class=${"chip" + (filtroBib === "todos" ? " ativo" : "")}
-            onClick=${() => setFiltroBib("todos")}>Todos (${avaliacoes.length})</button>
-          ${perfisConhecidos.map((p) => {
-            const qtd = avaliacoes.filter((e) => e.profileId === p.id).length;
-            if (!qtd) return null;
-            return html`<button key=${p.id} type="button" class=${"chip" + (filtroBib === p.id ? " ativo" : "")}
-              onClick=${() => setFiltroBib(p.id)}>${p.name}${p.id === perfil.id ? " (você)" : ""} (${qtd})</button>`;
-          })}
-          <button type="button" class=${"chip" + (filtroBib === "favoritos" ? " ativo" : "")}
-            onClick=${() => setFiltroBib("favoritos")}>⭐ Favoritos</button>
-          <button type="button" class=${"chip" + (filtroBib === "quero-ver" ? " ativo" : "")}
-            onClick=${() => setFiltroBib("quero-ver")}>👀 Quero ver</button>
-          <select value=${ordemBib} onChange=${(e) => setOrdemBib(e.target.value)} aria-label="Ordenar biblioteca">
-            <option value="recentes">Mais recentes</option>
-            <option value="nota-maior">Nota maior</option>
-            <option value="nota-menor">Nota menor</option>
-            <option value="titulo">Título A–Z</option>
-          </select>
+        <p class="sub">Um banco só para todo mundo: cada avaliação fica no perfil de quem avaliou e todos veem tudo.
+          Mostrando <strong>${listaBib.length}</strong> de ${avaliacoes.length} registro(s).</p>
+        <div class="barra-filtros">
+          <div class="chips chips-rolagem">
+            <button type="button" class=${"chip" + (!filtrosBibAtivos && !buscaBib ? " ativo" : "")}
+              onClick=${limparFiltrosBib}><${Icone} nome="globo" tamanho=${17} />Todos (${avaliacoes.length})</button>
+            <button type="button" class=${"chip" + (filtrosBib.perfil === perfil.id ? " ativo" : "")}
+              onClick=${() => setFiltrosBib((f) => ({ ...f, perfil: f.perfil === perfil.id ? "todos" : perfil.id }))}>
+              <${Avatar} nome=${perfil.name} tamanho=${20} />Meu perfil (${contarBib((e) => e.profileId === perfil.id)})</button>
+            <button type="button" class=${"chip" + (filtrosBib.status === "favoritos" ? " ativo" : "")}
+              onClick=${() => setFiltrosBib((f) => ({ ...f, status: f.status === "favoritos" ? "todos" : "favoritos" }))}>
+              <${Icone} nome="estrela" tamanho=${17} />Favoritos (${contarBib((e) => e.favorite)})</button>
+            <button type="button" class=${"chip" + (filtrosBib.status === "quero-ver" ? " ativo" : "")}
+              onClick=${() => setFiltrosBib((f) => ({ ...f, status: f.status === "quero-ver" ? "todos" : "quero-ver" }))}>
+              <${Icone} nome="marcador" tamanho=${17} />Quero ver (${contarBib((e) => e.status === "quero-ver")})</button>
+          </div>
+          <div class="filtros-acoes">
+            <${Dropdown} rotulo=${"Filtros" + (filtrosBibAtivos ? " (" + filtrosBibAtivos + ")" : "")} icone="filtro"
+              alinhamento="direita" classeBotao=${"btn btn-mini btn-dropdown" + (filtrosBibAtivos ? " com-filtro" : "")} itens=${[
+              { cabecalho: "Perfil" },
+              itemFiltro("perfil", "todos", "Todos os perfis", "usuarios", avaliacoes.length),
+              ...perfisConhecidos.filter((p) => contarBib((e) => e.profileId === p.id)).map((p) =>
+                ({ ...itemFiltro("perfil", p.id, p.name + (p.id === perfil.id ? " (você)" : ""), null, contarBib((e) => e.profileId === p.id)), avatar: p.name })),
+              { separador: true },
+              { cabecalho: "Selo" },
+              itemFiltro("selo", "todos", "Qualquer selo", "filme", avaliacoes.length),
+              itemFiltro("selo", "otimo", "Ótimo filme (8,5+)", "trofeu", contarBib((e) => e.score >= 8.5)),
+              itemFiltro("selo", "aprovado", "Filme aprovado (6–8,4)", "check-circulo", contarBib((e) => e.score >= 6 && e.score < 8.5)),
+              itemFiltro("selo", "lacracao", "Lacração alta (2+)", "megafone", contarBib((e) => (e.lacracoes || 0) >= 2)),
+              { separador: true },
+              { cabecalho: "Faixa de nota" },
+              itemFiltro("faixa", "todas", "Todas as notas", "grafico", contarBib((e) => e.score !== null && e.score !== undefined)),
+              itemFiltro("faixa", "8.5-10", "8,5 a 10", null, contarBib((e) => e.score >= 8.5)),
+              itemFiltro("faixa", "6-8.4", "6,0 a 8,4", null, contarBib((e) => e.score >= 6 && e.score < 8.5)),
+              itemFiltro("faixa", "4-5.9", "4,0 a 5,9", null, contarBib((e) => e.score >= 4 && e.score < 6)),
+              itemFiltro("faixa", "0-3.9", "0 a 3,9", null, contarBib((e) => e.score !== null && e.score !== undefined && e.score < 4)),
+              ...(generosBib.length ? [{ separador: true }, { cabecalho: "Gênero" },
+                itemFiltro("genero", "todos", "Todos os gêneros", "globo", avaliacoes.length),
+                ...generosBib.map(([g, qtd]) => itemFiltro("genero", g, g, null, qtd))] : []),
+              ...(decadasBib.length ? [{ separador: true }, { cabecalho: "Década" },
+                itemFiltro("decada", "todas", "Todas as décadas", "calendario", avaliacoes.length),
+                ...decadasBib.map(([d, qtd]) => itemFiltro("decada", d, "Anos " + d, null, qtd))] : []),
+              { separador: true },
+              { cabecalho: "Status" },
+              itemFiltro("status", "todos", "Avaliados e quero-ver", "olho", avaliacoes.length),
+              itemFiltro("status", "avaliados", "Só avaliados", "check", contarBib((e) => e.status !== "quero-ver")),
+              itemFiltro("status", "favoritos", "Só favoritos", "estrela", contarBib((e) => e.favorite)),
+              itemFiltro("status", "quero-ver", "Só quero-ver", "marcador", contarBib((e) => e.status === "quero-ver")),
+              ...(filtrosBibAtivos ? [{ separador: true },
+                { rotulo: "Limpar todos os filtros", icone: "fechar", acao: limparFiltrosBib }] : []),
+            ]} />
+            <${Dropdown} icone="ordenar" alinhamento="direita" classeBotao="btn btn-mini btn-dropdown"
+              rotulo=${{ recentes: "Mais recentes", "nota-maior": "Nota maior", "nota-menor": "Nota menor", titulo: "Título A–Z", "ano-novo": "Ano: mais novo", "ano-velho": "Ano: mais antigo" }[ordemBib]}
+              itens=${[
+                { cabecalho: "Ordenar por" },
+                ...[["recentes", "Mais recentes", "relogio"], ["nota-maior", "Nota maior", "grafico"],
+                    ["nota-menor", "Nota menor", "grafico"], ["titulo", "Título A–Z", "filme"],
+                    ["ano-novo", "Ano: mais novo", "calendario"], ["ano-velho", "Ano: mais antigo", "calendario"]]
+                  .map(([v, r, ic]) => ({ rotulo: r, icone: ic, marcado: ordemBib === v, acao: () => setOrdemBib(v) })),
+              ]} />
+          </div>
         </div>
         <div class="grid">${listaBib.map((ev) => html`
-          <${CartaoAvaliacao} key=${ev.id} ev=${ev} perfil=${perfil} onAbrir=${setDetalhe} />`)}</div>
-        ${!listaBib.length ? html`<p class="status">Nenhuma avaliação aqui ainda. Avalie um filme na aba Explorar.</p>` : null}
+          <${CartaoAvaliacao} key=${ev.id} ev=${ev} perfil=${perfil} onAbrir=${setDetalhe}
+            onAvaliar=${(filme, existente) => setQuestionario({ filme, existente })}
+            onApagar=${apagarAvaliacao} />`)}</div>
+        ${!listaBib.length ? html`<div class="vazio">
+          <${Icone} nome="filtro" tamanho=${40} />
+          <p>Nenhuma avaliação passa nos filtros atuais.</p>
+          <button class="btn btn-mini" type="button" onClick=${limparFiltrosBib}>Limpar filtros</button>
+        </div>` : null}
       </section>` : null}
 
       ${aba === "estatisticas" ? html`<section>
-        <h2>Estatísticas globais</h2>
+        <h2 class="titulo-icone"><${Icone} nome="grafico" tamanho=${24} />Estatísticas globais</h2>
         <${Estatisticas} avaliacoes=${avaliacoes} />
       </section>` : null}
     </main>
@@ -1159,7 +1462,7 @@ try {
   window.__afilmesMontado = true;
 } catch (e) {
   document.getElementById("root").innerHTML =
-    '<div class="boot"><div class="boot-logo">🎬</div>' +
+    '<div class="boot"><div class="boot-logo boot-logo-erro">!</div>' +
     '<p>Algo falhou ao abrir o aplicativo.</p>' +
     '<button class="btn btn-primario" onclick="location.reload()">Recarregar</button></div>';
   console.error(e);

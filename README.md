@@ -40,7 +40,10 @@ o seu perfil e avaliar.
   avaliar em seguida.
 - **Exportar / importar** suas avaliações em JSON (backup), escondido atrás
   da engrenagem ⚙️ junto das configurações.
-- **Interface de cinema** — tema escuro, fundo 3D leve e respostas do
+- **Interface de cinema** — tema escuro estilo YouTube com azul, ícones flat
+  minimalistas, menus dropdown, filtros inteligentes combináveis (perfil,
+  selo, faixa de nota, gênero, década e status, com contadores), fundo 3D
+  leve e respostas do
   questionário coloridas pelo efeito na nota, com a nota atualizando ao vivo
   enquanto você responde.
 
@@ -96,7 +99,7 @@ gratuito com autenticação) é o caminho natural se um dia isso deixar de ser
 | Parte | Tecnologia |
 |---|---|
 | Interface | [React](https://react.dev) 18 + [htm](https://github.com/developit/htm), sem etapa de build |
-| Fundo 3D | [Three.js](https://threejs.org) — poeira dourada de cinema, leve e pausável |
+| Fundo 3D | [Three.js](https://threejs.org) — poeira azul de cinema, leve e pausável |
 | Hospedagem | [GitHub Pages](https://pages.github.com) (estático, gratuito) |
 | Catálogo de filmes | [Cinemeta](https://v3-cinemeta.strem.io) — gratuito, sem chave de API |
 | Sinopses em PT-BR | Tradução automática gratuita com cache local |
