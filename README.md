@@ -58,6 +58,11 @@ o seu perfil e avaliar.
 - **Responsiva de verdade** — no celular os botões abreviam para só ícone e
   nada fica cortado ou sobreposto; no desktop a grade aproveita a largura,
   a busca fica em destaque e a tecla `/` foca a busca.
+- **Só aparece o que está em uso** — opção que não se aplica ao contexto fica
+  oculta para não confundir: blocos do questionário só abrem quando
+  disparados, contexto/tags/pontos manuais/detalhes ficam recolhidos,
+  trailer sem disponibilidade não mostra botão nem aviso, filtros sem
+  resultado somem dos menus e os chips mostram só os filtros ativos.
 
 ## 🧮 Como a nota é calculada
 

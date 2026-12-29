@@ -476,3 +476,15 @@ kbd{background:var(--card2);border:1px solid var(--linha);border-bottom-width:2p
   .bloco-condicional{padding-left:.55rem}
   .manual-opcoes .chip{flex:1;justify-content:center}
 }
+
+/* Opções fora de uso ficam ocultas: seções recolhidas e chips só dos filtros ativos */
+.secao-recolhivel{border:1px solid var(--linha);border-radius:14px;padding:.75rem 1rem;margin:.8rem 0;background:var(--card)}
+.secao-recolhivel>summary{cursor:pointer;font-weight:900;color:var(--azul);text-transform:uppercase;letter-spacing:.08em;
+  font-size:.85rem;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;list-style:none}
+.secao-recolhivel>summary::-webkit-details-marker{display:none}
+.secao-recolhivel>summary::after{content:"▸";margin-left:auto;color:var(--muted);font-size:1rem}
+.secao-recolhivel[open]>summary::after{content:"▾"}
+.secao-recolhivel>summary small{color:var(--muted);font-weight:700;text-transform:none;letter-spacing:0}
+.secao-recolhivel[open]>summary{margin-bottom:.6rem}
+.chips-ativos{margin:.2rem 0 .6rem}
+.chips-ativos .chip{gap:.4rem}

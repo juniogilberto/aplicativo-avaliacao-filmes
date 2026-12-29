@@ -568,6 +568,16 @@ function Dropdown({ rotulo, icone, children, itens, alinhamento, classeBotao, ti
     document.addEventListener("keydown", tecla);
     return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", tecla); };
   }, [aberto]);
+  /* Opção que não se aplica não aparece: desabilitadas somem e
+     separadores/cabeçalhos sem itens depois deles também. */
+  const itensVisiveis = (itens || []).filter((item) => item && !item.desabilitado)
+    .filter((item, i, lista) => {
+      if (item.separador) return i > 0 && i < lista.length - 1 && !lista[i - 1].separador && !lista[i - 1].cabecalho;
+      if (item.cabecalho) return lista.slice(i + 1).some((x) => !x.cabecalho && !x.separador) &&
+        !(lista[i + 1] && lista[i + 1].separador);
+      return true;
+    });
+  if (!itensVisiveis.some((item) => !item.cabecalho && !item.separador)) return null;
   return html`<span class="dropdown" ref=${caixaRef}>
     <button ref=${botaoRef} type="button" class=${classeBotao || "btn btn-mini btn-dropdown"}
       aria-haspopup="menu" aria-expanded=${aberto} title=${titulo || rotulo}
@@ -577,11 +587,11 @@ function Dropdown({ rotulo, icone, children, itens, alinhamento, classeBotao, ti
     </button>
     ${aberto ? html`<span ref=${menuRef} class=${"dropdown-menu" + (alinhamento === "direita" ? " direita" : "") + (ajuste?.paraCima ? " para-cima" : "")}
       style=${ajuste?.dx ? { transform: "translateX(" + ajuste.dx + "px)" } : null} role="menu">
-      ${itens.map((item, i) => item.separador
+      ${itensVisiveis.map((item, i) => item.separador
         ? html`<span key=${"s" + i} class="dropdown-separador" role="separator"></span>`
         : item.cabecalho
           ? html`<span key=${"h" + i} class="dropdown-cabecalho">${item.cabecalho}</span>`
-          : html`<button key=${item.rotulo + i} type="button" role="menuitem" disabled=${!!item.desabilitado}
+          : html`<button key=${item.rotulo + i} type="button" role="menuitem"
               class=${"dropdown-item" + (item.perigo ? " perigo" : "") + (item.marcado ? " marcado" : "")}
               onClick=${(e) => { e.stopPropagation(); setAberto(false); item.acao && item.acao(); }}>
               ${item.avatar ? html`<${Avatar} nome=${item.avatar} tamanho=${28} />`
@@ -682,7 +692,6 @@ function CartaoAvaliacao({ ev, perfil, onAbrir, onAvaliar, onApagar }) {
     <div class="info">
       <div class="titulo">${ev.favorite ? html`<span class="fav-icone"><${Icone} nome="estrela" tamanho=${16} /></span>` : null}${ev.movie.title}</div>
       <div class="sub sub-perfil"><${Avatar} nome=${ev.profileName} tamanho=${20} /><span>${queroVer ? "Quero ver · " : ""}${ev.profileName}${ev.profileId === perfil.id ? " (você)" : ""}${!queroVer ? " · " + veredito(ev.score) : ""}</span></div>
-      ${!queroVer ? html`<${Selos} ev=${ev} />` : null}
       ${!queroVer ? html`<${TagsAvaliacao} ev=${ev} compacto=${true} />` : null}
     </div>
   </article>`;
@@ -744,7 +753,6 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
   const [meta, setMeta] = useState(filme);
   const [sinopse, setSinopse] = useState(filme.descriptionPt ? { texto: filme.descriptionPt, traduzido: true } : null);
   const [sugestoes, setSugestoes] = useState({ sequencias: [], parecidos: [] });
-  const [trailerBuscado, setTrailerBuscado] = useState(!!filme.trailerYtId || String(filme.id).startsWith("manual-"));
   const evs = avaliacoes.filter((e) => e.movie.id === filme.id);
   const avaliadas = evs.filter((e) => e.status !== "quero-ver");
   const minha = evs.find((e) => e.profileId === perfil.id);
@@ -769,7 +777,6 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
                 trailerYtId: filme.trailerYtId || extrairTrailerYtId(bruto) || "" };
           setMeta(m);
         } catch { /* mantém o que já tem */ }
-        if (vivo) setTrailerBuscado(true);
       }
       if (vivo) carregarSinopse(m);
       // Sugestões: sequências/franquia + parecidos por gênero
@@ -819,11 +826,11 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
                 ${!sinopse.traduzido ? html`<br /><span class="aviso">Sinopse no idioma original (tradução gratuita indisponível agora).</span>
                   <button class="btn btn-mini" type="button" onClick=${() => carregarSinopse(meta)}>Tentar traduzir de novo</button>` : null}
               </p>`
-            : html`<p class="sinopse">Sem sinopse no catálogo.</p>`}
+            : null}
         <div class="acoes">
           <button class="btn btn-primario" type="button" onClick=${() => onAvaliar(meta, minha && minha.status !== "quero-ver" ? minha : null)}>
             <${Icone} nome="lapis" tamanho=${18} />${minha && minha.status !== "quero-ver" ? "Editar minha avaliação" : "Avaliar filme"}</button>
-          ${!minha || minha.status !== "quero-ver"
+          ${!minha
             ? html`<button class="btn" type="button" onClick=${() => onQueroVer(meta, minha)}><${Icone} nome="marcador" tamanho=${18} />Quero ver</button>` : null}
           ${minha ? html`<${Dropdown} rotulo="Mais ações" icone="pontos" itens=${[
             { rotulo: minha.status === "quero-ver" ? "Remover do quero-ver" : "Apagar minha avaliação", icone: "lixeira", perigo: true, acao: () => onApagar(minha) },
@@ -834,11 +841,9 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
 
     ${meta.trailerYtId
       ? html`<${Trailer} key=${meta.trailerYtId} ytId=${meta.trailerYtId} titulo=${meta.title} abertoInicial=${!!filme.abrirTrailer} />`
-      : trailerBuscado
-        ? html`<p class="sub trailer-indisponivel"><${Icone} nome="play" tamanho=${15} />Trailer não disponível no catálogo para este filme.</p>`
-        : null}
+      : null}
 
-    <h3>Avaliações de todos (${avaliadas.length})</h3>
+    ${avaliadas.length ? html`<h3>Avaliações de todos (${avaliadas.length})</h3>` : null}
     ${avaliadas.length ? avaliadas.map((ev) => html`<div key=${ev.id} class="avaliacao-card">
       <div class="avaliacao-topo">
         <div>
@@ -847,13 +852,13 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
           <${Selos} ev=${ev} />
           <${TagsAvaliacao} ev=${ev} />
           ${ev.review ? html`<p class="sinopse">${ev.review}</p>` : null}
-          <p class="sub">${ev.watchedDate ? "Assistido em " + ev.watchedDate.split("-").reverse().join("/") : ""}${ev.watchedWhere ? " · onde: " + ev.watchedWhere : ""}</p>
+          ${ev.watchedDate || ev.watchedWhere ? html`<p class="sub">${ev.watchedDate ? "Assistido em " + ev.watchedDate.split("-").reverse().join("/") : ""}${ev.watchedWhere ? (ev.watchedDate ? " · onde: " : "Onde: ") + ev.watchedWhere : ""}</p>` : null}
         </div>
         <${Anel} nota=${ev.score} mini=${true} />
       </div>
       <div class="regua"><div class="marcador" style=${{ left: (ev.score * 10) + "%" }}></div></div>
       <div class="regua-legenda"><span>0</span><span>aprovado 6,0</span><span>ótimo 8,5</span><span>10</span></div>
-    </div>`) : html`<p class="status">Ninguém avaliou ainda. Seja o primeiro!</p>`}
+    </div>`) : null}
     ${evs.some((e) => e.status === "quero-ver")
       ? html`<p class="sub sub-perfil"><${Icone} nome="marcador" tamanho=${16} /><span>Querem ver: ${evs.filter((e) => e.status === "quero-ver").map((e) => e.profileName).join(", ")}</span></p>` : null}
 
@@ -966,7 +971,13 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
     titulo: "Efeitos e CGI",
     ids: ["efeitos_convincentes", "cgi_destoa", "efeitos_exagerados"],
   });
-  const idsCondicionais = new Set(blocos.flatMap((b) => b.ids));
+  /* Uma pergunta nunca aparece duas vezes, mesmo se dois blocos a pedirem. */
+  const idsJaMostrados = new Set();
+  for (const bloco of blocos) {
+    bloco.ids = bloco.ids.filter((id) => !idsJaMostrados.has(id) && idsJaMostrados.add(id));
+  }
+  const blocosVisiveis = blocos.filter((b) => b.ids.length);
+  const idsCondicionais = new Set(blocosVisiveis.flatMap((b) => b.ids));
   const restantes = PERGUNTAS.filter((q) => !IDS_NUCLEO.has(q.id) && !idsCondicionais.has(q.id));
 
   const alternarTag = (id) => aplicar(answers, tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]);
@@ -1041,7 +1052,8 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
         valor=${valorExibido(id, invertida)} onResponder=${(v) => responder(id, v, invertida)} />`;
     })}
 
-    <div class="cat-titulo"><span>Contexto (abre só o que se aplica)</span></div>
+    <details class="secao-recolhivel" open=${!!audioMode || efeitosAplicavel}>
+      <summary><span>Contexto</span><small>opcional — abre só o que se aplica</small></summary>
     <div class="contexto-linha">
       <span class="contexto-rotulo">Como assistiu?</span>
       <span class="chips">
@@ -1061,7 +1073,9 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
       </span>
     </div>
 
-    ${blocos.map((bloco) => html`<div key=${bloco.titulo} class="bloco-condicional">
+    </details>
+
+    ${blocosVisiveis.map((bloco) => html`<div key=${bloco.titulo} class="bloco-condicional">
       <div class="cat-titulo"><span>${bloco.titulo}</span></div>
       ${bloco.ids.map(linhaDeep)}
     </div>`)}
@@ -1081,7 +1095,8 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
       </div>`;
     }) : null}
 
-    <div class="cat-titulo"><span>3 · Tags rápidas</span></div>
+    <details class="secao-recolhivel" open=${tags.length > 0}>
+      <summary><span>3 · Tags rápidas</span><small>${tags.length ? tags.length + " selecionada(s)" : "opcional"}</small></summary>
     <div class="chips tags-selecao">
       ${TAGS_RAPIDAS.map(([id, rotulo, deltaTag, icone]) => html`<button key=${id} type="button"
         aria-pressed=${tags.includes(id)} class=${"chip tag-selecionavel" + (tags.includes(id) ? " ativo" : "")}
@@ -1089,12 +1104,16 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
         <${Icone} nome=${icone} tamanho=${15} />${rotulo} <small>${deltaTag > 0 ? "+" : ""}${fmtNota(deltaTag)}</small></button>`)}
     </div>
 
-    <div class="cat-titulo"><span>4 · Seus pontos manuais</span></div>
+    </details>
+
+    <details class="secao-recolhivel" open=${manualItems.length > 0}>
+      <summary><span>4 · Seus pontos manuais</span><small>${manualItems.length ? manualItems.length + " ponto(s)" : "opcional"}</small></summary>
     <p class="sinopse">Adicione o que o questionário não pegou — ex.: “não gostou do final”,
       “muita conveniência pra facilitar a vida do protagonista”. Classifique e escolha o impacto:
       elogio/crítica valem 0,3 ponto, lacração tira 1 e conta pro selo.</p>
     <div class="chips">
-      ${SUGESTOES_MANUAL.map(([texto, tipo]) => html`<button key=${texto} type="button" class="chip sugestao-manual"
+      ${SUGESTOES_MANUAL.filter(([texto]) => !manualItems.some((i) => i.texto.toLowerCase() === texto.toLowerCase()))
+        .map(([texto, tipo]) => html`<button key=${texto} type="button" class="chip sugestao-manual"
         onClick=${() => adicionarManual(texto, tipo, impactoPadrao(tipo))}>
         <${Icone} nome="mais" tamanho=${14} />${texto}</button>`)}
     </div>
@@ -1110,15 +1129,16 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
           <${Icone} nome=${icone} tamanho=${15} />${rotulo}</button>`)}
       </div>
       <div class="manual-opcoes" role="group" aria-label="Impacto na nota">
-        ${[["registra", "Só registra"], ["soma", "Soma ponto"], ["tira", "Tira ponto"]].map(([id, rotulo]) => html`
+        ${[["registra", "Só registra"], ["soma", "Soma ponto"], ["tira", "Tira ponto"]]
+          .filter(([id]) => !(manualTipo === "lacracao" && id === "soma"))
+          .map(([id, rotulo]) => html`
           <button key=${id} type="button" aria-pressed=${manualImpacto === id}
-            disabled=${manualTipo === "lacracao" && id === "soma"}
             class=${"chip" + (manualImpacto === id ? " ativo" : "")}
             onClick=${() => setManualImpacto(id)}>${rotulo}${id !== "registra" ? " (" + (manualTipo === "lacracao" ? "−1,0" : (id === "soma" ? "+" : "−") + "0,3") + ")" : ""}</button>`)}
       </div>
-      <button class="btn btn-primario" type="button" disabled=${!manualTexto.trim()}
+      ${manualTexto.trim() ? html`<button class="btn btn-primario" type="button"
         onClick=${() => adicionarManual(manualTexto, manualTipo, manualImpacto)}>
-        <${Icone} nome="mais" tamanho=${17} />Adicionar ponto</button>
+        <${Icone} nome="mais" tamanho=${17} />Adicionar ponto</button>` : null}
     </div>
     ${manualItems.length ? html`<div class="manual-lista">
       ${manualItems.map((item) => {
@@ -1134,6 +1154,10 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
       })}
     </div>` : null}
 
+    </details>
+
+    <details class="secao-recolhivel" open=${!!(review || onde || favorito)}>
+      <summary><span>Detalhes da avaliação</span><small>resenha, onde e quando — opcional</small></summary>
     <div class="campo"><label>Resenha (opcional)</label>
       <textarea rows="4" value=${review} onInput=${(e) => setReview(e.target.value)} placeholder="O que você achou do filme?"></textarea></div>
     <div class="campo-linha">
@@ -1145,26 +1169,33 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
     <label class="sub" style=${{ display: "flex", gap: ".5rem", alignItems: "center", cursor: "pointer" }}>
       <input type="checkbox" checked=${favorito} onChange=${(e) => setFavorito(e.target.checked)} /><${Icone} nome="estrela" tamanho=${17} /> Marcar como favorito
     </label>
+    </details>
     <div class="resumo-nota">
       <span class=${"nota-grande " + classeNota(r.nota)}>${r.contadas ? fmtNota(r.nota) : "–"}</span>
       <span class="sub">${r.contadas ? veredito(r.nota) + " · avaliando como " + perfil.name : "Responda pelo menos uma pergunta do núcleo para salvar."}</span>
       <${Selos} ev=${evPrevia} />
-      <button class="btn btn-primario" type="button" disabled=${!r.contadas || salvando}
-        style=${{ marginLeft: "auto" }} onClick=${salvar}>${salvando ? "Salvando…" : "Salvar avaliação"}</button>
+      ${r.contadas ? html`<button class="btn btn-primario" type="button" disabled=${salvando}
+        style=${{ marginLeft: "auto" }} onClick=${salvar}>${salvando ? "Salvando…" : "Salvar avaliação"}</button>` : null}
     </div>
   <//>`;
 }
 
 /* ---------------- Estatísticas globais ---------------- */
-function Estatisticas({ avaliacoes }) {
+function Estatisticas({ avaliacoes, onExplorar }) {
   const avaliadas = avaliacoes.filter((e) => e.status !== "quero-ver" && e.score !== null && e.score !== undefined);
-  if (!avaliadas.length) return html`<p class="status">Sem avaliações ainda.</p>`;
+  if (!avaliadas.length) return html`<div class="vazio">
+    <${Icone} nome="grafico" tamanho=${40} />
+    <p>Sem avaliações ainda — as estatísticas aparecem depois da primeira.</p>
+    ${onExplorar ? html`<button class="btn btn-primario" type="button" onClick=${onExplorar}>
+      <${Icone} nome="bussola" tamanho=${17} />Explorar filmes para avaliar</button>` : null}
+  </div>`;
   const media = avaliadas.reduce((s, e) => s + e.score, 0) / avaliadas.length;
   const otimos = avaliadas.filter((e) => e.score >= 8.5).length;
   const aprovados = avaliadas.filter((e) => e.score >= 6).length;
   const lacracaoAlta = avaliadas.filter((e) => (e.lacracoes || 0) >= 2).length;
   const pct = (n) => Math.round(n / avaliadas.length * 100) + "%";
   const ranking = [...avaliadas].sort((a, b) => b.score - a.score).slice(0, 20);
+  const temSelos = ranking.some((ev) => selosDe(ev).length);
   const porPerfil = [...new Map(avaliadas.map((e) => [e.profileId, e.profileName])).entries()].map(([id, nome]) => {
     const lista = avaliadas.filter((e) => e.profileId === id);
     return { id, nome, qtd: lista.length, media: lista.reduce((s, e) => s + e.score, 0) / lista.length };
@@ -1184,25 +1215,25 @@ function Estatisticas({ avaliacoes }) {
     <div class="stats-grid">
       <div class="stat"><div class="valor">${avaliadas.length}</div><div class="rotulo">avaliações globais</div></div>
       <div class="stat"><div class=${"valor " + classeNota(media)}>${fmtNota(media)}</div><div class="rotulo">nota média global</div></div>
-      <div class="stat"><div class="valor valor-icone ouro"><${Icone} nome="trofeu" tamanho=${30} />${otimos}</div><div class="rotulo">Ótimo filme 8,5+ (${pct(otimos)})</div></div>
-      <div class="stat"><div class="valor valor-icone verde"><${Icone} nome="check-circulo" tamanho=${30} />${aprovados}</div><div class="rotulo">Filme aprovado 6+ (${pct(aprovados)})</div></div>
-      <div class="stat"><div class="valor valor-icone vermelho"><${Icone} nome="megafone" tamanho=${30} />${lacracaoAlta}</div><div class="rotulo">Lacração alta 2+ (${pct(lacracaoAlta)})</div></div>
+      ${otimos ? html`<div class="stat"><div class="valor valor-icone ouro"><${Icone} nome="trofeu" tamanho=${30} />${otimos}</div><div class="rotulo">Ótimo filme 8,5+ (${pct(otimos)})</div></div>` : null}
+      ${aprovados ? html`<div class="stat"><div class="valor valor-icone verde"><${Icone} nome="check-circulo" tamanho=${30} />${aprovados}</div><div class="rotulo">Filme aprovado 6+ (${pct(aprovados)})</div></div>` : null}
+      ${lacracaoAlta ? html`<div class="stat"><div class="valor valor-icone vermelho"><${Icone} nome="megafone" tamanho=${30} />${lacracaoAlta}</div><div class="rotulo">Lacração alta 2+ (${pct(lacracaoAlta)})</div></div>` : null}
     </div>
-    <h3>Por perfil</h3>
+    ${porPerfil.length > 1 ? html`<h3>Por perfil</h3>
     <div class="tabela-rolagem"><table class="ranking"><thead><tr><th>Perfil</th><th>Avaliações</th><th>Média</th></tr></thead>
       <tbody>${porPerfil.map((p) => html`<tr key=${p.id}><td><span class="nome-perfil"><${Avatar} nome=${p.nome} tamanho=${24} />${p.nome}</span></td><td>${p.qtd}</td>
-        <td class=${classeNota(p.media)}><strong>${fmtNota(p.media)}</strong></td></tr>`)}</tbody></table></div>
-    <h3>Respostas favoráveis por categoria</h3>
-    ${porCategoria.map(({ cat, pct: p }) => html`<div key=${cat} class="barra-cat">
+        <td class=${classeNota(p.media)}><strong>${fmtNota(p.media)}</strong></td></tr>`)}</tbody></table></div>` : null}
+    ${porCategoria.some(({ pct: p }) => p !== null) ? html`<h3>Respostas favoráveis por categoria</h3>
+    ${porCategoria.filter(({ pct: p }) => p !== null).map(({ cat, pct: p }) => html`<div key=${cat} class="barra-cat">
       <span>${cat}</span>
-      <span class="progresso"><div style=${{ width: (p || 0) + "%" }}></div></span>
-      <span class="sub">${p === null ? "–" : p + "%"}</span>
-    </div>`)}
+      <span class="progresso"><div style=${{ width: p + "%" }}></div></span>
+      <span class="sub">${p + "%"}</span>
+    </div>`)}` : null}
     <h3>Ranking global</h3>
-    <div class="tabela-rolagem"><table class="ranking"><thead><tr><th>#</th><th>Filme</th><th>Quem avaliou</th><th>Nota</th><th>Selos</th></tr></thead>
+    <div class="tabela-rolagem"><table class="ranking"><thead><tr><th>#</th><th>Filme</th><th>Quem avaliou</th><th>Nota</th>${temSelos ? html`<th>Selos</th>` : null}</tr></thead>
       <tbody>${ranking.map((ev, i) => html`<tr key=${ev.id}><td>${i + 1}</td><td>${ev.movie.title}</td>
         <td><span class="nome-perfil"><${Avatar} nome=${ev.profileName} tamanho=${24} />${ev.profileName}</span></td><td class=${classeNota(ev.score)}><strong>${fmtNota(ev.score)}</strong></td>
-        <td><${Selos} ev=${ev} /></td></tr>`)}</tbody></table></div>
+        ${temSelos ? html`<td><${Selos} ev=${ev} /></td>` : null}</tr>`)}</tbody></table></div>
   </div>`;
 }
 
@@ -1229,7 +1260,7 @@ function Configuracoes({ dbInfo, avaliacoes, onFechar, onImportar, toast }) {
   };
   return html`<${Modal} onFechar=${onFechar}>
     <h2 class="titulo-icone"><${Icone} nome="engrenagem" tamanho=${24} />Configurações</h2>
-    <details class="config-secao" open>
+    <details class="config-secao">
       <summary>Banco de dados público e gratuito</summary>
       <p class="sinopse">As avaliações ficam num banco público gratuito feito com <strong>relays públicos do Nostr</strong>:
         um banco só para todo mundo, cada avaliação gravada no perfil de quem avaliou, e todos veem a visão global.
@@ -1548,10 +1579,29 @@ function App() {
     setFiltrosBib({ perfil: "todos", selo: "todos", faixa: "todas", genero: "todos", decada: "todas", status: "todos" });
     setBuscaBib("");
   };
-  const itemFiltro = (campo, valor, rotulo, icone, contador) => ({
-    rotulo, icone, contador, marcado: filtrosBib[campo] === valor,
-    acao: () => setFiltrosBib((f) => ({ ...f, [campo]: valor })),
-  });
+  const itemFiltro = (campo, valor, rotulo, icone, contador) =>
+    (contador === 0 && filtrosBib[campo] !== valor) ? null : ({
+      rotulo, icone, contador, marcado: filtrosBib[campo] === valor,
+      acao: () => setFiltrosBib((f) => ({ ...f, [campo]: valor })),
+    });
+  /* Chips só dos filtros ativos, cada um removível num toque. */
+  const rotuloSelo = { otimo: "Ótimo filme", aprovado: "Filme aprovado", lacracao: "Lacração alta" };
+  const rotuloStatus = { avaliados: "Só avaliados", favoritos: "Só favoritos", "quero-ver": "Só quero-ver" };
+  const chipsAtivosBib = [
+    ...(filtrosBib.perfil !== "todos" ? [{ rotulo: "Perfil: " + (perfisConhecidos.find((x) => x.id === filtrosBib.perfil)?.name || filtrosBib.perfil),
+      limpar: () => setFiltrosBib((f) => ({ ...f, perfil: "todos" })) }] : []),
+    ...(filtrosBib.selo !== "todos" ? [{ rotulo: rotuloSelo[filtrosBib.selo],
+      limpar: () => setFiltrosBib((f) => ({ ...f, selo: "todos" })) }] : []),
+    ...(filtrosBib.faixa !== "todas" ? [{ rotulo: "Nota " + filtrosBib.faixa.replace("-", " a ").replace(".", ","),
+      limpar: () => setFiltrosBib((f) => ({ ...f, faixa: "todas" })) }] : []),
+    ...(filtrosBib.genero !== "todos" ? [{ rotulo: filtrosBib.genero,
+      limpar: () => setFiltrosBib((f) => ({ ...f, genero: "todos" })) }] : []),
+    ...(filtrosBib.decada !== "todas" ? [{ rotulo: "Anos " + filtrosBib.decada,
+      limpar: () => setFiltrosBib((f) => ({ ...f, decada: "todas" })) }] : []),
+    ...(filtrosBib.status !== "todos" ? [{ rotulo: rotuloStatus[filtrosBib.status],
+      limpar: () => setFiltrosBib((f) => ({ ...f, status: "todos" })) }] : []),
+    ...(buscaBib.trim() ? [{ rotulo: "“" + buscaBib.trim() + "”", limpar: () => setBuscaBib("") }] : []),
+  ];
 
   return html`<div>
     <header class="topo">
@@ -1584,7 +1634,6 @@ function App() {
           })),
           { separador: true },
           { rotulo: "Criar novo perfil", icone: "mais", acao: novoPerfil },
-          { rotulo: "Configurações", icone: "engrenagem", acao: () => setConfigAberta(true) },
         ]}>
           <${Avatar} nome=${perfil.name} tamanho=${34} />
           <span class="perfil-nome">${perfil.name}</span>
@@ -1593,11 +1642,13 @@ function App() {
     </header>
 
     <nav class="abas" role="tablist" aria-label="Seções do aplicativo">
-      ${[["explorar", "Explorar", "bussola"], ["biblioteca", "Biblioteca", "biblioteca"], ["estatisticas", "Estatísticas", "grafico"]].map(([id, rotulo, icone]) => html`
+      ${[["explorar", "Explorar", "bussola"], ["biblioteca", "Biblioteca", "biblioteca"],
+          ...(avaliacoes.some((e) => e.status !== "quero-ver") ? [["estatisticas", "Estatísticas", "grafico"]] : [])]
+        .map(([id, rotulo, icone]) => html`
         <button key=${id} type="button" role="tab" aria-selected=${aba === id} aria-label=${rotulo} title=${rotulo}
           class=${"aba" + (aba === id ? " ativa" : "")} onClick=${() => setAba(id)}>
           <${Icone} nome=${icone} tamanho=${19} /><span class="texto-aba">${rotulo}</span>
-          ${id === "biblioteca" ? html`<span class="contador">${avaliacoes.length}</span>` : null}
+          ${id === "biblioteca" && avaliacoes.length ? html`<span class="contador">${avaliacoes.length}</span>` : null}
         </button>`)}
     </nav>
 
@@ -1608,7 +1659,7 @@ function App() {
             placeholder="Buscar filme pelo título em qualquer idioma…" autoComplete="off" aria-label="Buscar filme pelo título" />
           <button class="btn btn-primario btn-busca" type="submit" aria-label="Buscar"><${Icone} nome="busca" tamanho=${20} /><span>Buscar</span></button>
         </form>
-        <p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.<span class="dica-teclado"> Aperte <kbd>/</kbd> para buscar.</span></p>
+        ${modoExplorar === "populares" && !busca ? html`<p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.<span class="dica-teclado"> Aperte <kbd>/</kbd> para buscar.</span></p>` : null}
         <div class="barra-filtros">
           <div class="chips chips-rolagem">
             <button type="button" class=${"chip" + (modoExplorar === "populares" ? " ativo" : "")}
@@ -1625,33 +1676,50 @@ function App() {
             ]} />
           </div>
           <div class="filtros-acoes">
-            <${Dropdown} rotulo=${"Filtros" + (filtrosExpAtivos ? " (" + filtrosExpAtivos + ")" : "")} icone="filtro"
+            ${filmesExplorar.length ? html`<${Dropdown} rotulo=${"Filtros" + (filtrosExpAtivos ? " (" + filtrosExpAtivos + ")" : "")} icone="filtro"
               alinhamento="direita" classeBotao=${"btn btn-mini btn-dropdown" + (filtrosExpAtivos ? " com-filtro" : "")} itens=${[
               { cabecalho: "Década" },
-              { rotulo: "Todas as décadas", marcado: filtrosExp.decada === "todas", contador: filmesExplorar.length,
-                acao: () => setFiltrosExp((f) => ({ ...f, decada: "todas" })) },
+              ...(filtrosExp.decada !== "todas" ? [{ rotulo: "Todas as décadas", contador: filmesExplorar.length,
+                acao: () => setFiltrosExp((f) => ({ ...f, decada: "todas" })) }] : []),
               ...decadasExp.map(([d, qtd]) => ({
                 rotulo: "Anos " + d, marcado: filtrosExp.decada === d, contador: qtd,
                 acao: () => setFiltrosExp((f) => ({ ...f, decada: d })),
               })),
               { separador: true },
               { cabecalho: "Nota IMDb mínima" },
-              ...[["todos", "Qualquer nota"], ["6", "6,0 ou mais"], ["7", "7,0 ou mais"], ["8", "8,0 ou mais"]].map(([v, r]) => ({
-                rotulo: r, marcado: filtrosExp.imdb === v,
-                contador: v === "todos" ? filmesExplorar.length : filmesExplorar.filter((f) => parseFloat(f.imdbRating) >= parseFloat(v)).length,
-                acao: () => setFiltrosExp((f) => ({ ...f, imdb: v })),
-              })),
+              ...[["todos", "Qualquer nota"], ["6", "6,0 ou mais"], ["7", "7,0 ou mais"], ["8", "8,0 ou mais"]]
+                .map(([v, r]) => ({ v, r, qtd: v === "todos" ? filmesExplorar.length
+                  : filmesExplorar.filter((f) => parseFloat(f.imdbRating) >= parseFloat(v)).length }))
+                .filter(({ v, qtd }) => (v === "todos" ? filtrosExp.imdb !== "todos" : qtd > 0 || filtrosExp.imdb === v))
+                .map(({ v, r, qtd }) => ({
+                  rotulo: r, marcado: filtrosExp.imdb === v, contador: qtd,
+                  acao: () => setFiltrosExp((f) => ({ ...f, imdb: v })),
+                })),
               { separador: true },
               { cabecalho: "Avaliações" },
-              ...[["todas", "Todos"], ["avaliados", "Já avaliados"], ["nao-avaliados", "Ainda não avaliados"]].map(([v, r]) => ({
-                rotulo: r, marcado: filtrosExp.avaliacao === v,
-                acao: () => setFiltrosExp((f) => ({ ...f, avaliacao: v })),
-              })),
+              ...[["todas", "Todos"], ["avaliados", "Já avaliados"], ["nao-avaliados", "Ainda não avaliados"]]
+                .map(([v, r]) => ({ v, r, qtd: filmesExplorar.filter((f) => {
+                  const av = avaliacoes.some((e) => e.movie.id === f.id && e.status !== "quero-ver");
+                  return v === "todas" ? true : v === "avaliados" ? av : !av;
+                }).length }))
+                .filter(({ v, qtd }) => (v === "todas" ? filtrosExp.avaliacao !== "todas" : qtd > 0 || filtrosExp.avaliacao === v))
+                .map(({ v, r, qtd }) => ({
+                  rotulo: r, marcado: filtrosExp.avaliacao === v, contador: qtd,
+                  acao: () => setFiltrosExp((f) => ({ ...f, avaliacao: v })),
+                })),
               ...(filtrosExpAtivos ? [{ separador: true },
                 { rotulo: "Limpar filtros", icone: "fechar", acao: () => setFiltrosExp({ decada: "todas", imdb: "todos", avaliacao: "todas" }) }] : []),
-            ]} />
+            ]} />` : null}
           </div>
         </div>
+        ${filtrosExpAtivos ? html`<div class="chips chips-ativos">
+          ${filtrosExp.decada !== "todas" ? html`<button type="button" class="chip ativo" aria-label="Remover filtro de década"
+            onClick=${() => setFiltrosExp((f) => ({ ...f, decada: "todas" }))}>Anos ${filtrosExp.decada}<${Icone} nome="fechar" tamanho=${14} /></button>` : null}
+          ${filtrosExp.imdb !== "todos" ? html`<button type="button" class="chip ativo" aria-label="Remover filtro de nota IMDb"
+            onClick=${() => setFiltrosExp((f) => ({ ...f, imdb: "todos" }))}>IMDb ${filtrosExp.imdb.replace(".", ",")}+<${Icone} nome="fechar" tamanho=${14} /></button>` : null}
+          ${filtrosExp.avaliacao !== "todas" ? html`<button type="button" class="chip ativo" aria-label="Remover filtro de avaliações"
+            onClick=${() => setFiltrosExp((f) => ({ ...f, avaliacao: "todas" }))}>${filtrosExp.avaliacao === "avaliados" ? "Já avaliados" : "Ainda não avaliados"}<${Icone} nome="fechar" tamanho=${14} /></button>` : null}
+        </div>` : null}
         ${destaque ? html`<div class="hero" onClick=${() => setDetalhe(destaque)}>
           ${destaque.background ? html`<img class="fundo" src=${destaque.background} alt="" />` : null}
           <div class="veu"></div>
@@ -1667,15 +1735,18 @@ function App() {
         </div>
         ${statusExplorar === "Carregando…"
           ? html`<div class="grid">${Array.from({ length: 12 }).map((_, i) => html`<div key=${i} class="skeleton"></div>`)}</div>`
-          : html`<div>
+          : filmesVisiveis.length ? html`<div>
               <p class="sub resultado-contagem">${filmesVisiveis.length} filme(s)${filtrosExpAtivos ? " com os filtros atuais" : ""}</p>
               <div class="grid">${filmesVisiveis.map((f) => html`
                 <${CartaoFilme} key=${f.id} filme=${f} avaliacoes=${avaliacoes} onAbrir=${setDetalhe}
                   onAvaliar=${(filme) => setQuestionario({ filme, existente: avaliacoes.find((e) => e.movie.id === filme.id && e.profileId === perfil.id && e.status !== "quero-ver") || null })}
                   onQueroVer=${(filme) => queroVer(filme, avaliacoes.find((e) => e.movie.id === filme.id && e.profileId === perfil.id))} />`)}</div>
-              ${!filmesVisiveis.length && filmesExplorar.length ? html`<p class="status">Nenhum filme passa nos filtros atuais.
-                <button class="btn btn-mini" type="button" onClick=${() => setFiltrosExp({ decada: "todas", imdb: "todos", avaliacao: "todas" })}>Limpar filtros</button></p>` : null}
-            </div>`}
+            </div>`
+          : filmesExplorar.length ? html`<div class="vazio">
+              <${Icone} nome="filtro" tamanho=${40} />
+              <p>Nenhum filme passa nos filtros atuais.</p>
+              <button class="btn btn-mini" type="button" onClick=${() => setFiltrosExp({ decada: "todas", imdb: "todos", avaliacao: "todas" })}>Limpar filtros</button>
+            </div>` : null}
         ${statusExplorar && statusExplorar !== "Carregando…" ? html`<p class="status">${statusExplorar}
           ${modoExplorar === "busca" ? html` <button class="btn btn-mini" type="button" onClick=${() => setManualAberto(true)}>Cadastrar manualmente</button>` : null}
         </p>` : null}
@@ -1684,64 +1755,64 @@ function App() {
       ${aba === "biblioteca" ? html`<section>
         <div class="linha-titulo">
           <h2 class="titulo-icone"><${Icone} nome="biblioteca" tamanho=${24} />Biblioteca global</h2>
-          <span class="busca-mini">
+          ${avaliacoes.length ? html`<span class="busca-mini">
             <${Icone} nome="busca" tamanho=${18} />
             <input type="search" value=${buscaBib} onInput=${(e) => setBuscaBib(e.target.value)}
               placeholder="Filme, gênero ou quem avaliou…" aria-label="Filtrar biblioteca" />
-          </span>
+          </span>` : null}
         </div>
-        <p class="sub">Um banco só para todo mundo: cada avaliação fica no perfil de quem avaliou e todos veem tudo.
-          Mostrando <strong>${listaBib.length}</strong> de ${avaliacoes.length} registro(s).</p>
-        <div class="barra-filtros">
+        ${avaliacoes.length ? html`<p class="sub">Um banco só para todo mundo: cada avaliação fica no perfil de quem avaliou e todos veem tudo.
+          Mostrando <strong>${listaBib.length}</strong> de ${avaliacoes.length} registro(s).</p>` : null}
+        ${avaliacoes.length ? html`<div class="barra-filtros">
           <div class="chips chips-rolagem">
             <button type="button" class=${"chip" + (!filtrosBibAtivos && !buscaBib ? " ativo" : "")}
               onClick=${limparFiltrosBib}><${Icone} nome="globo" tamanho=${17} />Todos (${avaliacoes.length})</button>
-            <button type="button" class=${"chip" + (filtrosBib.perfil === perfil.id ? " ativo" : "")}
+            ${contarBib((e) => e.profileId === perfil.id) || filtrosBib.perfil === perfil.id ? html`<button type="button" class=${"chip" + (filtrosBib.perfil === perfil.id ? " ativo" : "")}
               onClick=${() => setFiltrosBib((f) => ({ ...f, perfil: f.perfil === perfil.id ? "todos" : perfil.id }))}>
-              <${Avatar} nome=${perfil.name} tamanho=${20} />Meu perfil (${contarBib((e) => e.profileId === perfil.id)})</button>
-            <button type="button" class=${"chip" + (filtrosBib.status === "favoritos" ? " ativo" : "")}
+              <${Avatar} nome=${perfil.name} tamanho=${20} />Meu perfil (${contarBib((e) => e.profileId === perfil.id)})</button>` : null}
+            ${contarBib((e) => e.favorite) || filtrosBib.status === "favoritos" ? html`<button type="button" class=${"chip" + (filtrosBib.status === "favoritos" ? " ativo" : "")}
               onClick=${() => setFiltrosBib((f) => ({ ...f, status: f.status === "favoritos" ? "todos" : "favoritos" }))}>
-              <${Icone} nome="estrela" tamanho=${17} />Favoritos (${contarBib((e) => e.favorite)})</button>
-            <button type="button" class=${"chip" + (filtrosBib.status === "quero-ver" ? " ativo" : "")}
+              <${Icone} nome="estrela" tamanho=${17} />Favoritos (${contarBib((e) => e.favorite)})</button>` : null}
+            ${contarBib((e) => e.status === "quero-ver") || filtrosBib.status === "quero-ver" ? html`<button type="button" class=${"chip" + (filtrosBib.status === "quero-ver" ? " ativo" : "")}
               onClick=${() => setFiltrosBib((f) => ({ ...f, status: f.status === "quero-ver" ? "todos" : "quero-ver" }))}>
-              <${Icone} nome="marcador" tamanho=${17} />Quero ver (${contarBib((e) => e.status === "quero-ver")})</button>
+              <${Icone} nome="marcador" tamanho=${17} />Quero ver (${contarBib((e) => e.status === "quero-ver")})</button>` : null}
           </div>
           <div class="filtros-acoes">
             <${Dropdown} rotulo=${"Filtros" + (filtrosBibAtivos ? " (" + filtrosBibAtivos + ")" : "")} icone="filtro"
               alinhamento="direita" classeBotao=${"btn btn-mini btn-dropdown" + (filtrosBibAtivos ? " com-filtro" : "")} itens=${[
               { cabecalho: "Perfil" },
-              itemFiltro("perfil", "todos", "Todos os perfis", "usuarios", avaliacoes.length),
+              ...(filtrosBib.perfil !== "todos" ? [itemFiltro("perfil", "todos", "Todos os perfis", "usuarios", avaliacoes.length)] : []),
               ...perfisConhecidos.filter((p) => contarBib((e) => e.profileId === p.id)).map((p) =>
                 ({ ...itemFiltro("perfil", p.id, p.name + (p.id === perfil.id ? " (você)" : ""), null, contarBib((e) => e.profileId === p.id)), avatar: p.name })),
               { separador: true },
               { cabecalho: "Selo" },
-              itemFiltro("selo", "todos", "Qualquer selo", "filme", avaliacoes.length),
+              ...(filtrosBib.selo !== "todos" ? [itemFiltro("selo", "todos", "Qualquer selo", "filme", avaliacoes.length)] : []),
               itemFiltro("selo", "otimo", "Ótimo filme (8,5+)", "trofeu", contarBib((e) => e.score >= 8.5)),
               itemFiltro("selo", "aprovado", "Filme aprovado (6–8,4)", "check-circulo", contarBib((e) => e.score >= 6 && e.score < 8.5)),
               itemFiltro("selo", "lacracao", "Lacração alta (2+)", "megafone", contarBib((e) => (e.lacracoes || 0) >= 2)),
               { separador: true },
               { cabecalho: "Faixa de nota" },
-              itemFiltro("faixa", "todas", "Todas as notas", "grafico", contarBib((e) => e.score !== null && e.score !== undefined)),
+              ...(filtrosBib.faixa !== "todas" ? [itemFiltro("faixa", "todas", "Todas as notas", "grafico", contarBib((e) => e.score !== null && e.score !== undefined))] : []),
               itemFiltro("faixa", "8.5-10", "8,5 a 10", null, contarBib((e) => e.score >= 8.5)),
               itemFiltro("faixa", "6-8.4", "6,0 a 8,4", null, contarBib((e) => e.score >= 6 && e.score < 8.5)),
               itemFiltro("faixa", "4-5.9", "4,0 a 5,9", null, contarBib((e) => e.score >= 4 && e.score < 6)),
               itemFiltro("faixa", "0-3.9", "0 a 3,9", null, contarBib((e) => e.score !== null && e.score !== undefined && e.score < 4)),
               ...(generosBib.length ? [{ separador: true }, { cabecalho: "Gênero" },
-                itemFiltro("genero", "todos", "Todos os gêneros", "globo", avaliacoes.length),
+                ...(filtrosBib.genero !== "todos" ? [itemFiltro("genero", "todos", "Todos os gêneros", "globo", avaliacoes.length)] : []),
                 ...generosBib.map(([g, qtd]) => itemFiltro("genero", g, g, null, qtd))] : []),
               ...(decadasBib.length ? [{ separador: true }, { cabecalho: "Década" },
-                itemFiltro("decada", "todas", "Todas as décadas", "calendario", avaliacoes.length),
+                ...(filtrosBib.decada !== "todas" ? [itemFiltro("decada", "todas", "Todas as décadas", "calendario", avaliacoes.length)] : []),
                 ...decadasBib.map(([d, qtd]) => itemFiltro("decada", d, "Anos " + d, null, qtd))] : []),
               { separador: true },
               { cabecalho: "Status" },
-              itemFiltro("status", "todos", "Avaliados e quero-ver", "olho", avaliacoes.length),
+              ...(filtrosBib.status !== "todos" ? [itemFiltro("status", "todos", "Avaliados e quero-ver", "olho", avaliacoes.length)] : []),
               itemFiltro("status", "avaliados", "Só avaliados", "check", contarBib((e) => e.status !== "quero-ver")),
               itemFiltro("status", "favoritos", "Só favoritos", "estrela", contarBib((e) => e.favorite)),
               itemFiltro("status", "quero-ver", "Só quero-ver", "marcador", contarBib((e) => e.status === "quero-ver")),
               ...(filtrosBibAtivos ? [{ separador: true },
                 { rotulo: "Limpar todos os filtros", icone: "fechar", acao: limparFiltrosBib }] : []),
             ]} />
-            <${Dropdown} icone="ordenar" alinhamento="direita" classeBotao="btn btn-mini btn-dropdown"
+            ${listaBib.length > 1 ? html`<${Dropdown} icone="ordenar" alinhamento="direita" classeBotao="btn btn-mini btn-dropdown"
               rotulo=${{ recentes: "Mais recentes", "nota-maior": "Nota maior", "nota-menor": "Nota menor", titulo: "Título A–Z", "ano-novo": "Ano: mais novo", "ano-velho": "Ano: mais antigo" }[ordemBib]}
               itens=${[
                 { cabecalho: "Ordenar por" },
@@ -1749,30 +1820,35 @@ function App() {
                     ["nota-menor", "Nota menor", "grafico"], ["titulo", "Título A–Z", "filme"],
                     ["ano-novo", "Ano: mais novo", "calendario"], ["ano-velho", "Ano: mais antigo", "calendario"]]
                   .map(([v, r, ic]) => ({ rotulo: r, icone: ic, marcado: ordemBib === v, acao: () => setOrdemBib(v) })),
-              ]} />
+              ]} />` : null}
           </div>
-        </div>
+        </div>` : null}
+        ${chipsAtivosBib.length ? html`<div class="chips chips-ativos">
+          ${chipsAtivosBib.map((chip) => html`<button key=${chip.rotulo} type="button" class="chip ativo"
+            aria-label=${"Remover filtro " + chip.rotulo} onClick=${chip.limpar}>
+            ${chip.rotulo}<${Icone} nome="fechar" tamanho=${14} /></button>`)}
+        </div>` : null}
         <div class="grid">${listaBib.map((ev) => html`
           <${CartaoAvaliacao} key=${ev.id} ev=${ev} perfil=${perfil} onAbrir=${setDetalhe}
             onAvaliar=${(filme, existente) => setQuestionario({ filme, existente })}
             onApagar=${apagarAvaliacao} />`)}</div>
         ${!listaBib.length ? html`<div class="vazio">
-          <${Icone} nome="filtro" tamanho=${40} />
-          <p>Nenhuma avaliação passa nos filtros atuais.</p>
-          <button class="btn btn-mini" type="button" onClick=${limparFiltrosBib}>Limpar filtros</button>
+          <${Icone} nome=${avaliacoes.length ? "filtro" : "biblioteca"} tamanho=${40} />
+          <p>${avaliacoes.length ? "Nenhuma avaliação passa nos filtros atuais." : "Nenhuma avaliação ainda."}</p>
+          ${avaliacoes.length
+            ? html`<button class="btn btn-mini" type="button" onClick=${limparFiltrosBib}>Limpar filtros</button>`
+            : html`<button class="btn btn-primario" type="button" onClick=${() => setAba("explorar")}>
+                <${Icone} nome="bussola" tamanho=${17} />Explorar filmes para avaliar</button>`}
         </div>` : null}
       </section>` : null}
 
       ${aba === "estatisticas" ? html`<section>
         <h2 class="titulo-icone"><${Icone} nome="grafico" tamanho=${24} />Estatísticas globais</h2>
-        <${Estatisticas} avaliacoes=${avaliacoes} />
+        <${Estatisticas} avaliacoes=${avaliacoes} onExplorar=${() => setAba("explorar")} />
       </section>` : null}
     </main>
 
-    <footer>
-      Catálogo gratuito Cinemeta · Sinopses em PT-BR quando possível · Banco público gratuito via relays do Nostr ·
-      ${" "}${dbInfo.texto}
-    </footer>
+    <footer>Catálogo gratuito Cinemeta · Sinopses em PT-BR quando possível</footer>
 
     ${detalhe ? html`<${Detalhe} filme=${detalhe} avaliacoes=${avaliacoes} perfil=${perfil}
       onFechar=${() => setDetalhe(null)}
@@ -1819,12 +1895,12 @@ function CadastroManual({ tituloInicial, onFechar, onContinuar }) {
     <div class="campo"><label>Sinopse em PT-BR (opcional)</label>
       <textarea rows="3" value=${sinopse} onInput=${(e) => setSinopse(e.target.value)}></textarea></div>
     <div class="acoes">
-      <button class="btn btn-primario" type="button" disabled=${!titulo.trim()}
+      ${titulo.trim() ? html`<button class="btn btn-primario" type="button"
         onClick=${() => onContinuar({
           id: "manual-" + uid(), title: titulo.trim(), originalTitle: original.trim() || titulo.trim(),
           year: ano.trim(), poster: capa.trim(), background: "", genres: [], genresEn: [],
           director: "", runtime: "", imdbRating: "", descriptionPt: sinopse.trim(),
-        })}>Continuar para avaliar</button>
+        })}>Continuar para avaliar</button>` : null}
     </div>
   <//>`;
 }
