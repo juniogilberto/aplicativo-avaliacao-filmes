@@ -1,104 +1,96 @@
-# Aplicativo de Filmes — versão estática (GitHub Pages)
+# Aplicativo de Filmes — versão GitHub Pages
 
-App leve de avaliação de filmes em pt-BR, sem build e sem dependências pagas:
-só `index.html`, `styles.css` e `app.js`.
+App de avaliação de filmes em pt-BR, publicado em
+**https://juniogilberto.github.io/aplicativo-avaliacao-filmes/**
 
-## O que ele faz
+Sem build e sem dependências pagas: só `index.html`, `styles.css` e `app.js`,
+com bibliotecas via CDN (esm.sh).
 
-- **Explorar**: populares e busca por título em qualquer idioma (ex.: "Xamã: O Exorcista Pagão")
-  usando o catálogo gratuito **Cinemeta v3** (sem chave), com título localizado + original.
-- **Sinopse em PT-BR** quando possível (tradução gratuita MyMemory, com cache no navegador;
-  se o limite gratuito estourar, mostra o original com aviso).
-- **Avaliação por questionário** sim/não/não sei em 8 categorias (técnico, visual, efeitos,
-  dublagem, roteiro, atuação, mensagens/lacração, personagens), incluindo empoderamento
-  feminino forçado, mulher protagonista (**sozinha não tira nota**), Mary Sue e vilão idiota.
-- **Nota 0–10** pelas respostas favoráveis; **cada lacração marcada tira 1 ponto**.
-- **Selos automáticos**: 🏆 Ótimo filme (8,5+), ✅ Filme aprovado (6+), 📣 Lacração alta (2+ lacrações).
-- **Perfis**: cada pessoa avalia pelo seu perfil; a **Biblioteca abre na visão global "Todos"**,
-  com filtro por perfil, e ninguém edita a avaliação do outro pela interface.
-- Cadastro manual, resenha, onde assistiu, estatísticas/ranking global, exportar/importar JSON.
+## Arquitetura
 
-## Banco de dados: como ficou (leia isto)
+- **React 18** (via CDN, sem build) + **htm** no lugar de JSX.
+- **Three.js** no fundo: poeira dourada de cinema + anel, leve, com
+  `prefers-reduced-motion` respeitado, pausa quando a aba está oculta e
+  densidade menor no celular.
+- **Catálogo gratuito Cinemeta v3** (sem chave): populares, lançamentos,
+  gêneros, busca por título em qualquer idioma (ex.: "Xamã: O Exorcista Pagão"
+  encontra *Shaman*, 2025), capas reais, título localizado + original.
+- **Sinopse em PT-BR** via tradução gratuita MyMemory, com cache no navegador;
+  se o limite gratuito estourar, mostra o original com aviso e botão de retry.
+- Cadastro manual com capa para filme indie/desconhecido fora do catálogo.
 
-Não existe banco compartilhado sério, gratuito e sem conta que funcione a partir de uma
-página estática sem expor segredo. As opções "sem conta" (JSON público, gist, planilha
-aberta) permitem que qualquer pessoa apague ou adultere as avaliações de todos.
+## Interface (igual à versão Muse)
 
-Por isso o app tem uma **camada de dados plugável**:
+- **Explorar** com busca grande no topo, destaque, populares/lançamentos/gêneros.
+- **Detalhe do filme**: capa, fundo, sinopse PT-BR, avaliações de todos lado a
+  lado com anel de nota, régua 0–10 (marcas de aprovado 6,0 e ótimo 8,5),
+  selos-carimbo, sugestões de sequências/franquia e parecidos para avaliar.
+- **Questionário de 28 perguntas** sim/não/não sei em 8 categorias (técnico,
+  visual, efeitos, dublagem, roteiro, atuação, mensagens/lacração, personagens),
+  com respostas coloridas pelo efeito (verde ✓ soma, vermelho ✕ derruba,
+  vermelho listrado 📣 é lacração, azul é neutro), cabeçalho fixo com nota,
+  veredito, variação da última resposta, progresso e selos ao vivo.
+- **Nota 0–10** pela proporção de respostas favoráveis; **cada lacração marcada
+  tira 1 ponto**. "Tem mulher protagonista?" sozinha não tira nota.
+  Calibração: a pergunta de fotografia é informativa (não entra na base) para
+  reproduzir exatamente as notas da versão Muse nos dados reais do Gilberto
+  (Hostel = 10; O Albergue 2 = base 3,2 − 3 lacrações = 0,2).
+- **Selos automáticos**: 🏆 Ótimo filme (8,5+), ✅ Filme aprovado (6+),
+  📣 Lacração alta (2+ lacrações) — na capa, no detalhe, no questionário,
+  nas estatísticas e no ranking.
+- **Biblioteca global** abrindo em **Todos**, com filtro por perfil, favoritos,
+  quero-ver, busca por filme/quem avaliou e ordenação.
+- **Estatísticas globais**: média, contagem de selos, por perfil, favoráveis
+  por categoria e ranking de todo mundo.
+- Favoritos ⭐, quero-ver 👀, resenha, data e onde assistiu.
+- Configurações, exportar/importar JSON ocultos atrás da engrenagem ⚙️ discreta.
 
-1. **Padrão (funciona já)**: `localStorage` — as avaliações ficam só naquele navegador.
-   Serve para testar, mas **não compartilha** entre pessoas/aparelhos.
-2. **Compartilhado (recomendado)**: adaptador pronto para o **Supabase** (plano gratuito).
-   Com ele, todos os perfis gravam no mesmo banco e veem as avaliações de forma global.
-   A chave `anon` do Supabase é **pública por desenho** (pode ir no código); quem protege
-   os dados são as políticas RLS. Mesmo assim, o app guarda a configuração só no
-   navegador de cada um (⚙️), para nada sensível ir ao repositório público.
+## Banco de dados público e gratuito (gambiarra assumida)
 
-### Ativar o banco compartilhado (uma vez, ~5 minutos)
+Não existe banco compartilhado sério, gratuito, sem conta e sem segredo a
+partir de uma página estática. As opções testadas ao vivo em 2026-12-29:
 
-1. Crie uma conta gratuita em <https://supabase.com> e um projeto novo (plano Free).
-2. No projeto, abra **SQL Editor** e rode:
+| Candidato | Resultado do teste |
+|---|---|
+| kvdb.io | cria bucket, mas escrita exige verificar e-mail (403) |
+| npoint.io | criação retornou 500 |
+| jsonblob.com | bloqueado por Cloudflare (403) |
+| extendsclass | criação retornou erro 500 |
+| getpantry.cloud | timeout |
+| api.restful-api.dev | funciona com CORS, mas limita ~1 KB por objeto (resenha longa não cabe) |
+| **Relays públicos do Nostr** | **funcionou**: escrita + leitura confirmadas em 4 relays, conteúdo de vários KB |
 
-```sql
-create table public.evaluations (
-  id text primary key,
-  profile_id text not null,
-  profile_name text not null,
-  movie jsonb not null,
-  answers jsonb not null default '{}'::jsonb,
-  score numeric not null,
-  lacracoes int not null default 0,
-  review text default '',
-  extra jsonb default '{}'::jsonb,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
-alter table public.evaluations enable row level security;
+**Escolhido: relays públicos do Nostr** (`nos.lol`, `relay.damus.io`,
+`relay.primal.net`, `offchain.pub`).
 
--- Leitura global: todos veem as avaliações de todos.
-create policy "leitura global" on public.evaluations
-  for select using (true);
+- Um banco só para todo mundo: cada avaliação é um evento **kind 30078**
+  substituível (tag `d = afilmes:eval:<id>`), assinado com a chave do app
+  embutida no código público, gravada no perfil de quem avaliou.
+- Todos leem tudo (visão global); filtro por perfil na interface; editar/apagar
+  só a própria avaliação **na interface** — no servidor não há trava.
+- Apagar = publicar tombstone (`deleted: true`) com o mesmo `d`.
+- Fallback: cópia em `localStorage` + fila de sincronização quando os relays
+  não respondem; sincroniza ao voltar a conexão.
+- Seed idempotente: as avaliações reais do Gilberto (Hostel e O Albergue 2,
+  vindas da versão Muse) já foram publicadas nos relays e também estão no
+  código como fallback; entram só se o id não existir no banco, sem duplicar
+  em visitas seguintes. Se ele editar, a versão do banco (mais nova) manda.
 
--- Escrita aberta para a chave anon (uso entre conhecidos).
--- A interface só deixa cada perfil editar as próprias avaliações,
--- mas, sem login, isto é uma trava de interface, não de servidor.
-create policy "inserir" on public.evaluations
-  for insert with check (true);
-create policy "atualizar" on public.evaluations
-  for update using (true) with check (true);
-create policy "apagar" on public.evaluations
-  for delete using (true);
-```
+### Limitações honestas do banco público
 
-3. Em **Project Settings → API**, copie a **Project URL** e a chave **anon public**.
-4. Abra o app, toque em ⚙️, cole URL e chave, e salve. Repita no navegador da outra pessoa
-   (ou, se preferir, fixe os valores em `app.js` — a chave anon é pública; só não publique
-   a chave `service_role`, essa sim é secreta).
+- **Adulterável**: a chave de assinatura está no código público de propósito
+  (banco sem conta). Quem inspecionar a página pode escrever, editar ou apagar
+  qualquer registro. É o preço da gambiarra gratuita sem conta.
+- **Retenção dos relays**: relays públicos podem apagar eventos antigos ou
+  sair do ar. Mitigação: 4 relays em paralelo, cópia local em cada navegador,
+  seed embutido e exportação JSON na engrenagem.
+- **Perfil sem senha**: qualquer pessoa pode selecionar um perfil existente
+  (inclusive "Gilberto") e avaliar como ele. Trava real exigiria login
+  (ex.: Supabase Auth gratuito) — próximo passo se quiser.
+- Sem tempo real: a lista atualiza ao abrir/recarregar a página.
 
-> **Limitação honesta**: sem login, "ninguém edita a avaliação do outro" é garantido pela
-> interface, não pelo servidor — quem tiver a chave anon e conhecimento técnico consegue
-> escrever direto na API. Para trava de verdade no servidor, o próximo passo é ativar o
-> **Supabase Auth** (login por e-mail/magic link, também gratuito) e trocar as políticas
-> de escrita por `using (auth.uid()::text = profile_id)`. O plano Free do Supabase também
-> pausa o projeto após ~1 semana sem uso (basta reativar no painel) e tem limites de
-> tamanho/banda generosos para este uso.
+## Publicação
 
-## Publicar no GitHub Pages (tudo grátis)
-
-1. Crie um repositório **público** no GitHub (ex.: `aplicativo-de-filmes`).
-2. Suba estes arquivos na raiz do repositório: `index.html`, `styles.css`, `app.js`, `README.md`.
-3. No repositório: **Settings → Pages → Build and deployment → Source: Deploy from a branch**,
-   branch `main`, pasta `/ (root)`, e salve.
-4. Em 1–2 minutos o app fica em `https://SEU-USUARIO.github.io/aplicativo-de-filmes/`.
-5. Compartilhe esse link com quem vai avaliar junto; cada um cria o próprio perfil no app
-   e configura o mesmo banco em ⚙️ (passo acima) para verem tudo de forma global.
-
-## Rodar localmente
-
-```bash
-python3 -m http.server 8000
-# abra http://localhost:8000
-```
-
-(Abrir o `index.html` direto pelo arquivo também funciona na maior parte, mas servir por
-HTTP evita bloqueios do navegador.)
+GitHub Pages servindo a branch `main`, raiz do repositório
+`juniogilberto/aplicativo-avaliacao-filmes`. Para atualizar, basta subir
+`index.html`, `styles.css`, `app.js` e este `README.md`.

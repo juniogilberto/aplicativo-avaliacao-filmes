@@ -2,77 +2,24 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Aplicativo de Filmes — Avaliações</title>
-<meta name="description" content="Avalie filmes com questionário sim/não, nota 0–10, selos e avaliações globais por perfil.">
+<meta name="description" content="Avalie filmes com questionário sim/não, nota 0–10, selos e avaliações globais por perfil. Banco público gratuito, sem conta.">
+<meta name="theme-color" content="#0b0e17">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+<link rel="preconnect" href="https://esm.sh">
+<link rel="preconnect" href="https://images.metahub.space">
 </head>
 <body>
-<header class="topo">
-  <div class="marca">🎬 <strong>Aplicativo de Filmes</strong></div>
-  <div class="perfil-box">
-    <label for="perfilSelect">Perfil:</label>
-    <select id="perfilSelect" aria-label="Perfil atual"></select>
-    <button id="novoPerfilBtn" class="btn btn-mini" type="button">+ Perfil</button>
-    <button id="configBtn" class="btn btn-mini btn-fantasma" type="button" title="Configurações e banco de dados">⚙️</button>
-  </div>
-</header>
-
-<nav class="abas" role="tablist">
-  <button class="aba ativa" data-aba="explorar" type="button">Explorar</button>
-  <button class="aba" data-aba="biblioteca" type="button">Biblioteca</button>
-  <button class="aba" data-aba="estatisticas" type="button">Estatísticas</button>
-</nav>
-
-<main>
-  <!-- EXPLORAR -->
-  <section id="aba-explorar" class="painel ativo">
-    <form id="buscaForm" class="busca">
-      <input id="buscaInput" type="search" placeholder="Buscar filme pelo título em qualquer idioma…" autocomplete="off">
-      <button class="btn btn-primario" type="submit">Buscar</button>
-    </form>
-    <p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.</p>
-    <div class="linha-titulo">
-      <h2 id="explorarTitulo">Populares</h2>
-      <button id="manualBtn" class="btn btn-mini" type="button">+ Cadastrar manualmente</button>
-    </div>
-    <div id="explorarGrid" class="grid"></div>
-    <p id="explorarStatus" class="status"></p>
-  </section>
-
-  <!-- BIBLIOTECA -->
-  <section id="aba-biblioteca" class="painel">
-    <div class="linha-titulo">
-      <h2>Biblioteca global</h2>
-      <input id="bibBusca" type="search" placeholder="Filtrar por filme ou quem avaliou…">
-    </div>
-    <div id="bibFiltros" class="chips"></div>
-    <div id="bibGrid" class="grid"></div>
-    <p id="bibStatus" class="status"></p>
-  </section>
-
-  <!-- ESTATÍSTICAS -->
-  <section id="aba-estatisticas" class="painel">
-    <h2>Estatísticas de todas as avaliações</h2>
-    <div id="statsBox"></div>
-  </section>
-</main>
-
-<!-- MODAL genérico -->
-<div id="modalFundo" class="modal-fundo oculto">
-  <div class="modal" role="dialog" aria-modal="true">
-    <button id="modalFechar" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
-    <div id="modalConteudo"></div>
+<canvas id="bg3d" aria-hidden="true"></canvas>
+<div id="root">
+  <div class="boot">
+    <div class="boot-logo">🎬</div>
+    <p>Carregando o Aplicativo de Filmes…</p>
   </div>
 </div>
-
-<div id="toast" class="toast oculto"></div>
-
-<footer>
-  <p>Catálogo gratuito Cinemeta · Sinopses traduzidas quando possível · <span id="dbStatus"></span></p>
-</footer>
-
-<script src="app.js"></script>
+<noscript><p style="text-align:center;padding:2rem">Este aplicativo precisa de JavaScript ativado.</p></noscript>
+<script type="module" src="app.js"></script>
 </body>
 </html>
