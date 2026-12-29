@@ -40,12 +40,18 @@ o seu perfil e avaliar.
   avaliar em seguida.
 - **Exportar / importar** suas avaliações em JSON (backup), escondido atrás
   da engrenagem ⚙️ junto das configurações.
+- **Trailer incorporado** — quando o catálogo tem trailer, o detalhe do filme
+  mostra o botão **Assistir trailer** (também no menu ⋮ do cartão). O player
+  do YouTube só carrega ao clicar, então a página continua rápida.
 - **Interface de cinema** — tema escuro estilo YouTube com azul, ícones flat
   minimalistas, menus dropdown, filtros inteligentes combináveis (perfil,
   selo, faixa de nota, gênero, década e status, com contadores), fundo 3D
   leve e respostas do
   questionário coloridas pelo efeito na nota, com a nota atualizando ao vivo
   enquanto você responde.
+- **Responsiva de verdade** — no celular os botões abreviam para só ícone e
+  nada fica cortado ou sobreposto; no desktop a grade aproveita a largura,
+  a busca fica em destaque e a tecla `/` foca a busca.
 
 ## 🧮 Como a nota é calculada
 

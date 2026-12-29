@@ -115,7 +115,7 @@ const SEED = [
       id: "tt0450278", title: "Hostel", originalTitle: "Hostel", year: "2006",
       poster: "https://images.metahub.space/poster/small/tt0450278/img",
       background: "https://images.metahub.space/background/medium/tt0450278/img",
-      genres: ["Terror"], director: "Eli Roth", runtime: "94 min", imdbRating: "5.9",
+      genres: ["Terror"], director: "Eli Roth", runtime: "94 min", imdbRating: "5.9", trailerYtId: "R0ShE0EbcCA",
       descriptionPt: "Três mochileiros seguem para uma cidade eslovaca que promete satisfazer suas expectativas hedonistas, sem fazer ideia do inferno que os espera.",
     },
     answers: respostasSeed(
@@ -136,7 +136,7 @@ const SEED = [
       id: "tt0498353", title: "o albergue 2", originalTitle: "Hostel: Part II", year: "2007",
       poster: "https://images.metahub.space/poster/small/tt0498353/img",
       background: "https://images.metahub.space/background/medium/tt0498353/img",
-      genres: ["Terror"], director: "Eli Roth", runtime: "93 min", imdbRating: "5.5",
+      genres: ["Terror"], director: "Eli Roth", runtime: "93 min", imdbRating: "5.5", trailerYtId: "U7GY_1XLNag",
       descriptionPt: "Três universitários americanos que estudam no exterior são atraídos para um albergue na Eslováquia e descobrem a sombria realidade por trás dele.",
     },
     answers: respostasSeed(
@@ -283,6 +283,24 @@ async function detalheCatalogo(id) {
   if (!r.ok) throw new Error("Detalhe respondeu " + r.status);
   return (await r.json()).meta;
 }
+/* Trailer do Cinemeta: meta.trailers = [{ source: "<id do YouTube>", type: "Trailer" }]
+   (formatos antigos usam trailerStreams com ytId). Só aceita ID válido do YouTube. */
+function extrairTrailerYtId(m) {
+  const valido = (v) => (typeof v === "string" && /^[\w-]{6,20}$/.test(v) ? v : "");
+  if (!m) return "";
+  if (valido(m.trailerYtId)) return m.trailerYtId;
+  const lista = [...(Array.isArray(m.trailers) ? m.trailers : []),
+                 ...(Array.isArray(m.trailerStreams) ? m.trailerStreams : [])];
+  const preferido = lista.find((t) => t && /trailer/i.test(t.type || t.title || "")) || lista[0];
+  if (preferido) {
+    const id = valido(preferido.source) || valido(preferido.ytId) || valido(preferido.youtubeId);
+    if (id) return id;
+    const url = String(preferido.url || preferido.externalUrl || "");
+    const achado = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{6,20})/);
+    if (achado) return achado[1];
+  }
+  return "";
+}
 function normalizarMeta(m, tituloBuscado) {
   const original = m.name || "Sem título";
   const localizado = tituloBuscado && tituloBuscado.toLowerCase() !== original.toLowerCase() ? tituloBuscado : original;
@@ -294,6 +312,7 @@ function normalizarMeta(m, tituloBuscado) {
     genresEn: m.genre || m.genres || [],
     director: Array.isArray(m.director) ? m.director.join(", ") : (m.director || ""),
     runtime: m.runtime || "", imdbRating: m.imdbRating || "", description: m.description || "",
+    trailerYtId: extrairTrailerYtId(m),
   };
 }
 async function traduzir(texto) {
@@ -435,8 +454,29 @@ function Avatar({ nome, tamanho }) {
 /* Menu dropdown acessível: clique fora e Esc fecham, setas navegam, foco volta ao botão. */
 function Dropdown({ rotulo, icone, children, itens, alinhamento, classeBotao, titulo }) {
   const [aberto, setAberto] = useState(false);
+  const [ajuste, setAjuste] = useState(null);
   const caixaRef = useRef(null);
   const botaoRef = useRef(null);
+  const menuRef = useRef(null);
+  /* Reposiciona o menu para nunca sair da tela (flip horizontal/vertical). */
+  useEffect(() => {
+    if (!aberto) { setAjuste(null); return; }
+    const medir = () => {
+      const menu = menuRef.current, botao = botaoRef.current;
+      if (!menu || !botao) return;
+      menu.style.transform = "";
+      const r = menu.getBoundingClientRect();
+      const b = botao.getBoundingClientRect();
+      let dx = 0;
+      if (r.right > innerWidth - 8) dx = innerWidth - 8 - r.right;
+      if (r.left + dx < 8) dx = 8 - r.left;
+      const paraCima = r.bottom > innerHeight - 8 && b.top > r.height + 16;
+      setAjuste({ dx, paraCima });
+    };
+    medir();
+    addEventListener("resize", medir);
+    return () => removeEventListener("resize", medir);
+  }, [aberto]);
   useEffect(() => {
     if (!aberto) return;
     const fora = (e) => { if (caixaRef.current && !caixaRef.current.contains(e.target)) setAberto(false); };
@@ -461,10 +501,11 @@ function Dropdown({ rotulo, icone, children, itens, alinhamento, classeBotao, ti
     <button ref=${botaoRef} type="button" class=${classeBotao || "btn btn-mini btn-dropdown"}
       aria-haspopup="menu" aria-expanded=${aberto} title=${titulo || rotulo}
       onClick=${(e) => { e.stopPropagation(); setAberto(!aberto); }}>
-      ${children || html`<span class="dd-rotulo">${icone ? html`<${Icone} nome=${icone} tamanho=${18} />` : null}<span>${rotulo}</span></span>`}
+      ${children || html`<span class="dd-rotulo">${icone ? html`<${Icone} nome=${icone} tamanho=${18} />` : null}<span class="dd-texto-rotulo">${rotulo}</span></span>`}
       <${Icone} nome="chevron" tamanho=${16} />
     </button>
-    ${aberto ? html`<span class=${"dropdown-menu" + (alinhamento === "direita" ? " direita" : "")} role="menu">
+    ${aberto ? html`<span ref=${menuRef} class=${"dropdown-menu" + (alinhamento === "direita" ? " direita" : "") + (ajuste?.paraCima ? " para-cima" : "")}
+      style=${ajuste?.dx ? { transform: "translateX(" + ajuste.dx + "px)" } : null} role="menu">
       ${itens.map((item, i) => item.separador
         ? html`<span key=${"s" + i} class="dropdown-separador" role="separator"></span>`
         : item.cabecalho
@@ -509,6 +550,7 @@ function CartaoFilme({ filme, avaliacoes, onAbrir, onAvaliar, onQueroVer }) {
     <span class="cartao-menu" onClick=${(e) => e.stopPropagation()}>
       <${Dropdown} alinhamento="direita" classeBotao="btn-icone btn-icone-capa" titulo="Ações do filme" itens=${[
         { rotulo: "Ver detalhes", icone: "olho", acao: () => onAbrir(filme) },
+        ...(filme.trailerYtId ? [{ rotulo: "Assistir trailer", icone: "play", acao: () => onAbrir({ ...filme, abrirTrailer: true }) }] : []),
         ...(onAvaliar ? [{ rotulo: "Avaliar filme", icone: "lapis", acao: () => onAvaliar(filme) }] : []),
         ...(onQueroVer ? [{ rotulo: "Quero ver", icone: "marcador", acao: () => onQueroVer(filme) }] : []),
       ]}><${Icone} nome="pontos" tamanho=${20} /><//>
@@ -532,6 +574,7 @@ function CartaoAvaliacao({ ev, perfil, onAbrir, onAvaliar, onApagar }) {
     <span class="cartao-menu" onClick=${(e) => e.stopPropagation()}>
       <${Dropdown} alinhamento="direita" classeBotao="btn-icone btn-icone-capa" titulo="Ações da avaliação" itens=${[
         { rotulo: "Ver detalhes", icone: "olho", acao: () => onAbrir(ev.movie) },
+        ...(ev.movie.trailerYtId ? [{ rotulo: "Assistir trailer", icone: "play", acao: () => onAbrir({ ...ev.movie, abrirTrailer: true }) }] : []),
         ...(ev.profileId === perfil.id && onAvaliar && !queroVer
           ? [{ rotulo: "Editar minha avaliação", icone: "lapis", acao: () => onAvaliar(ev.movie, ev) }] : []),
         ...(ev.profileId === perfil.id && onApagar
@@ -564,11 +607,49 @@ function Modal({ onFechar, children }) {
   </div>`;
 }
 
+/* Trailer incorporado: fachada leve (thumbnail + play) e o iframe do YouTube
+   (youtube-nocookie) só carrega ao clicar — desempenho preservado.
+   Fechar desmonta o iframe e para o vídeo. */
+function Trailer({ ytId, titulo, abertoInicial }) {
+  const [aberto, setAberto] = useState(!!abertoInicial);
+  const [tocando, setTocando] = useState(false);
+  if (!ytId) return null;
+  if (!aberto) {
+    return html`<button class="btn btn-trailer" type="button" aria-label=${"Assistir trailer de " + titulo}
+      onClick=${() => setAberto(true)}>
+      <${Icone} nome="play" tamanho=${18} /><span class="texto-botao">Assistir trailer</span></button>`;
+  }
+  return html`<div class="trailer">
+    <div class="trailer-cabecalho">
+      <strong class="titulo-icone"><${Icone} nome="play" tamanho=${18} />Trailer</strong>
+      <button class="btn btn-mini" type="button" aria-label="Fechar trailer"
+        onClick=${() => { setAberto(false); setTocando(false); }}>
+        <${Icone} nome="fechar" tamanho=${16} /><span class="texto-botao">Fechar</span></button>
+    </div>
+    <div class="trailer-palco">
+      ${tocando
+        ? html`<iframe src=${"https://www.youtube-nocookie.com/embed/" + ytId + "?autoplay=1&rel=0"}
+            title=${"Trailer de " + titulo} loading="lazy" allowFullScreen
+            allow="accelerometer; autoplay; encrypted-media; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"></iframe>`
+        : html`<button class="trailer-fachada" type="button" aria-label=${"Reproduzir trailer de " + titulo}
+            onClick=${() => setTocando(true)}>
+            <img loading="lazy" src=${"https://i.ytimg.com/vi/" + ytId + "/hqdefault.jpg"}
+              alt=${"Miniatura do trailer de " + titulo}
+              onError=${(e) => { e.target.style.display = "none"; }} />
+            <span class="trailer-play"><${Icone} nome="play" tamanho=${30} /></span>
+            <span class="trailer-dica">Toque para assistir no YouTube</span>
+          </button>`}
+    </div>
+  </div>`;
+}
+
 /* ---------------- Detalhe do filme ---------------- */
 function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, onFechar, onAbrirFilme }) {
   const [meta, setMeta] = useState(filme);
   const [sinopse, setSinopse] = useState(filme.descriptionPt ? { texto: filme.descriptionPt, traduzido: true } : null);
   const [sugestoes, setSugestoes] = useState({ sequencias: [], parecidos: [] });
+  const [trailerBuscado, setTrailerBuscado] = useState(!!filme.trailerYtId || String(filme.id).startsWith("manual-"));
   const evs = avaliacoes.filter((e) => e.movie.id === filme.id);
   const avaliadas = evs.filter((e) => e.status !== "quero-ver");
   const minha = evs.find((e) => e.profileId === perfil.id);
@@ -584,13 +665,16 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
     let vivo = true;
     (async () => {
       let m = filme;
-      if (!String(filme.id).startsWith("manual-") && (!filme.description || !filme.director)) {
+      if (!String(filme.id).startsWith("manual-") && (!filme.description || !filme.director || !filme.trailerYtId)) {
         try {
           const bruto = await detalheCatalogo(filme.id);
           if (!vivo) return;
-          m = { ...normalizarMeta(bruto, filme.title !== filme.originalTitle ? filme.title : ""), descriptionPt: filme.descriptionPt };
+          m = { ...normalizarMeta(bruto, filme.title !== filme.originalTitle ? filme.title : ""),
+                descriptionPt: filme.descriptionPt,
+                trailerYtId: filme.trailerYtId || extrairTrailerYtId(bruto) || "" };
           setMeta(m);
         } catch { /* mantém o que já tem */ }
+        if (vivo) setTrailerBuscado(true);
       }
       if (vivo) carregarSinopse(m);
       // Sugestões: sequências/franquia + parecidos por gênero
@@ -652,6 +736,12 @@ function Detalhe({ filme, avaliacoes, perfil, onAvaliar, onQueroVer, onApagar, o
         </div>
       </div>
     </div>
+
+    ${meta.trailerYtId
+      ? html`<${Trailer} key=${meta.trailerYtId} ytId=${meta.trailerYtId} titulo=${meta.title} abertoInicial=${!!filme.abrirTrailer} />`
+      : trailerBuscado
+        ? html`<p class="sub trailer-indisponivel"><${Icone} nome="play" tamanho=${15} />Trailer não disponível no catálogo para este filme.</p>`
+        : null}
 
     <h3>Avaliações de todos (${avaliadas.length})</h3>
     ${avaliadas.length ? avaliadas.map((ev) => html`<div key=${ev.id} class="avaliacao-card">
@@ -721,7 +811,7 @@ function Questionario({ filme, existente, perfil, onSalvar, onFechar }) {
         id: filme.id, title: filme.title, originalTitle: filme.originalTitle, year: filme.year,
         poster: filme.poster, background: filme.background || "", genres: filme.genres || [],
         genresEn: filme.genresEn || [], director: filme.director || "", runtime: filme.runtime || "",
-        imdbRating: filme.imdbRating || "", descriptionPt: filme.descriptionPt || "",
+        imdbRating: filme.imdbRating || "", descriptionPt: filme.descriptionPt || "", trailerYtId: filme.trailerYtId || "",
       },
       answers, score: r.nota, base: r.base, lacracoes: r.lacracoes,
       review: review.trim(), favorite: favorito,
@@ -828,9 +918,9 @@ function Estatisticas({ avaliacoes }) {
       <div class="stat"><div class="valor valor-icone vermelho"><${Icone} nome="megafone" tamanho=${30} />${lacracaoAlta}</div><div class="rotulo">Lacração alta 2+ (${pct(lacracaoAlta)})</div></div>
     </div>
     <h3>Por perfil</h3>
-    <table class="ranking"><thead><tr><th>Perfil</th><th>Avaliações</th><th>Média</th></tr></thead>
+    <div class="tabela-rolagem"><table class="ranking"><thead><tr><th>Perfil</th><th>Avaliações</th><th>Média</th></tr></thead>
       <tbody>${porPerfil.map((p) => html`<tr key=${p.id}><td><span class="nome-perfil"><${Avatar} nome=${p.nome} tamanho=${24} />${p.nome}</span></td><td>${p.qtd}</td>
-        <td class=${classeNota(p.media)}><strong>${fmtNota(p.media)}</strong></td></tr>`)}</tbody></table>
+        <td class=${classeNota(p.media)}><strong>${fmtNota(p.media)}</strong></td></tr>`)}</tbody></table></div>
     <h3>Respostas favoráveis por categoria</h3>
     ${porCategoria.map(({ cat, pct: p }) => html`<div key=${cat} class="barra-cat">
       <span>${cat}</span>
@@ -838,10 +928,10 @@ function Estatisticas({ avaliacoes }) {
       <span class="sub">${p === null ? "–" : p + "%"}</span>
     </div>`)}
     <h3>Ranking global</h3>
-    <table class="ranking"><thead><tr><th>#</th><th>Filme</th><th>Quem avaliou</th><th>Nota</th><th>Selos</th></tr></thead>
+    <div class="tabela-rolagem"><table class="ranking"><thead><tr><th>#</th><th>Filme</th><th>Quem avaliou</th><th>Nota</th><th>Selos</th></tr></thead>
       <tbody>${ranking.map((ev, i) => html`<tr key=${ev.id}><td>${i + 1}</td><td>${ev.movie.title}</td>
         <td><span class="nome-perfil"><${Avatar} nome=${ev.profileName} tamanho=${24} />${ev.profileName}</span></td><td class=${classeNota(ev.score)}><strong>${fmtNota(ev.score)}</strong></td>
-        <td><${Selos} ev=${ev} /></td></tr>`)}</tbody></table>
+        <td><${Selos} ev=${ev} /></td></tr>`)}</tbody></table></div>
   </div>`;
 }
 
@@ -1033,7 +1123,7 @@ function App() {
         id: filme.id, title: filme.title, originalTitle: filme.originalTitle, year: filme.year,
         poster: filme.poster, background: filme.background || "", genres: filme.genres || [],
         genresEn: filme.genresEn || [], director: filme.director || "", runtime: filme.runtime || "",
-        imdbRating: filme.imdbRating || "", descriptionPt: filme.descriptionPt || "",
+        imdbRating: filme.imdbRating || "", descriptionPt: filme.descriptionPt || "", trailerYtId: filme.trailerYtId || "",
       },
       answers: {}, score: null, base: null, lacracoes: 0, review: "", favorite: false,
       watchedWhere: "", watchedDate: "",
@@ -1069,6 +1159,17 @@ function App() {
     }
   }, []);
   useEffect(() => { carregarExplorar("populares", "", ""); }, [carregarExplorar]);
+  useEffect(() => {
+    const tecla = (e) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const alvo = e.target;
+      if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
+      const campo = document.querySelector(".busca input");
+      if (campo) { e.preventDefault(); campo.focus(); campo.select(); }
+    };
+    addEventListener("keydown", tecla);
+    return () => removeEventListener("keydown", tecla);
+  }, []);
   const submeterBusca = (e) => {
     e.preventDefault();
     const termo = busca.trim();
@@ -1222,9 +1323,9 @@ function App() {
 
     <nav class="abas" role="tablist" aria-label="Seções do aplicativo">
       ${[["explorar", "Explorar", "bussola"], ["biblioteca", "Biblioteca", "biblioteca"], ["estatisticas", "Estatísticas", "grafico"]].map(([id, rotulo, icone]) => html`
-        <button key=${id} type="button" role="tab" aria-selected=${aba === id}
+        <button key=${id} type="button" role="tab" aria-selected=${aba === id} aria-label=${rotulo} title=${rotulo}
           class=${"aba" + (aba === id ? " ativa" : "")} onClick=${() => setAba(id)}>
-          <${Icone} nome=${icone} tamanho=${19} /><span>${rotulo}</span>
+          <${Icone} nome=${icone} tamanho=${19} /><span class="texto-aba">${rotulo}</span>
           ${id === "biblioteca" ? html`<span class="contador">${avaliacoes.length}</span>` : null}
         </button>`)}
     </nav>
@@ -1236,7 +1337,7 @@ function App() {
             placeholder="Buscar filme pelo título em qualquer idioma…" autoComplete="off" aria-label="Buscar filme pelo título" />
           <button class="btn btn-primario btn-busca" type="submit" aria-label="Buscar"><${Icone} nome="busca" tamanho=${20} /><span>Buscar</span></button>
         </form>
-        <p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.</p>
+        <p class="dica">Ex.: “Xamã: O Exorcista Pagão”, “Um Sonho de Liberdade”, “El laberinto del fauno”.<span class="dica-teclado"> Aperte <kbd>/</kbd> para buscar.</span></p>
         <div class="barra-filtros">
           <div class="chips chips-rolagem">
             <button type="button" class=${"chip" + (modoExplorar === "populares" ? " ativo" : "")}
@@ -1291,7 +1392,7 @@ function App() {
         </div>` : null}
         <div class="linha-titulo">
           <h2>${tituloExplorar}</h2>
-          <button class="btn btn-mini" type="button" onClick=${() => setManualAberto(true)}><${Icone} nome="mais" tamanho=${17} />Cadastrar manualmente</button>
+          <button class="btn btn-mini" type="button" title="Cadastrar filme manualmente" aria-label="Cadastrar filme manualmente" onClick=${() => setManualAberto(true)}><${Icone} nome="mais" tamanho=${17} /><span class="texto-botao">Cadastrar manualmente</span></button>
         </div>
         ${statusExplorar === "Carregando…"
           ? html`<div class="grid">${Array.from({ length: 12 }).map((_, i) => html`<div key=${i} class="skeleton"></div>`)}</div>`
